@@ -1,0 +1,29 @@
+<!-- Ruta: tests/Electro.Tests/Electro.Tests.csproj · Responsable: B -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Electro.Tests</RootNamespace>
+    <AssemblyName>Electro.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Se referencia la consola para que su DLL quede junto a las pruebas: la prueba de
+       recuperación (Fase 7) la lanza como proceso aparte y la mata antes del COMMIT. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Electro.Core\Electro.Core.csproj" />
+    <ProjectReference Include="..\..\src\Electro.Consola\Electro.Consola.csproj" />
+  </ItemGroup>
+
+</Project>

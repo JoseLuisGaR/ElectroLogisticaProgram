@@ -55,3 +55,54 @@ Cada operación revertible (venta, cancelación, devolución y reasignación) se
 | `Desapilar`, `VerTope` | O(1) | — |
 | Reconstrucción al iniciar | O(n) | O(n) |
 | Operación inversa | O(r) renglones + O(log n) para la cola | — |
+
+### Asignación de carga con First-Fit Decreasing
+
+**El problema.** Repartir los paquetes de un lote entre los vehículos sin exceder su capacidad es una variante del **problema de empaquetado** (*bin packing*). Decidir si n objetos caben en k contenedores es NP-completo, y minimizar el número de contenedores es NP-difícil (Garey y Johnson, 1979). En este sistema cada vehículo tiene **dos** capacidades, volumen y peso, por lo que es la versión vectorial de dos dimensiones, al menos igual de difícil. Ningún algoritmo conocido garantiza el óptimo en tiempo polinomial; con los tamaños de un lote (decenas de pedidos) una búsqueda exhaustiva explotaría combinatoriamente: hay mⁿ formas de repartir n paquetes en m vehículos.
+
+**La heurística.** First-Fit Decreasing (FFD):
+
+1. Ordenar los paquetes de **mayor a menor volumen**, con desempate por peso descendente y luego por id.
+2. Recorrer los vehículos en el orden de la flota y colocar cada paquete en el **primero** en el que quepan a la vez su volumen y su peso.
+3. Si no cabe en ninguno, queda sin asignar y permanece en la cola de despacho.
+
+**Por qué esta heurística:**
+
+- **Garantía conocida.** En una dimensión, FFD usa a lo más 11/9 · OPT + 6/9 contenedores, y esa cota es ajustada (Dósa, 2007): en el peor caso usa alrededor de un 22 % más que el óptimo. En dos dimensiones la cota teórica es más débil, pero el razonamiento que la hace funcionar se mantiene: colocar primero los objetos grandes deja los pequeños para rellenar huecos.
+- **Por qué ordenar por volumen.** En electrodomésticos el volumen es el recurso que se agota primero. Una camioneta de 12 m³ y 3,500 kg admite unos 19 refrigeradores de 0.62 m³ por volumen, pero unos 60 por peso (58 kg cada uno). El peso se verifica igualmente en cada colocación.
+- **Costo y simplicidad.** El orden cuesta O(n log n); se obtiene extrayendo de un `MonticuloBinario<T>`, porque QuickSort no se implementa hasta la Fase 6. La colocación cuesta O(n·m). El resultado es determinista y fácil de explicar al despachador.
+- **Alternativas descartadas.** Next-Fit es más rápido pero desperdicia más espacio. Best-Fit tiene garantías similares pero exige buscar el mejor hueco en cada paso. La programación lineal entera da el óptimo, pero requiere un solucionador externo y su tiempo no está acotado.
+
+**Integración con el despacho.** `ServicioAsignacion.AsignarSiguienteLote(k)` combina las dos estructuras:
+
+1. Toma los k pedidos más prioritarios de una copia de la cola.
+2. Los **agrupa por almacén de origen** y ejecuta FFD por grupo con los vehículos de base en ese almacén, porque un vehículo no puede cargar en otro almacén.
+3. Persiste todas las asignaciones en una transacción, con los pedidos pasando a `ASIGNADO`.
+4. Tras el COMMIT, los saca de la cola y suma la carga a cada vehículo.
+
+`FirstFitDecreasing` no modifica la flota: simula con arreglos de capacidad libre, para respetar la regla 2.
+
+**Tabla 41**  
+*Complejidad de First-Fit Decreasing*
+
+| Paso | Tiempo | Espacio |
+|---|---|---|
+| Ordenar n paquetes por volumen (montículo) | O(n log n) | O(n) |
+| Colocar cada paquete en el primer vehículo con capacidad | O(n · m) | O(m) |
+| Total | O(n log n + n · m) | O(n + m) |
+
+**Verificación.** `FirstFitDecreasingTests` comprueba:
+
+- Que ningún vehículo exceda su volumen ni su peso (ESC-06).
+- Que un paquete pesado que cabe por volumen pase al siguiente vehículo.
+- Que se respete la carga previa de cada vehículo y que no se modifiquen la flota ni la entrada.
+- Que la instancia {0.7, 0.6, 0.5, 0.5, 0.5, 0.4, 0.2, 0.2, 0.1} con capacidad 1.0 use 4 vehículos, el óptimo, porque la suma es 3.7.
+
+`DeshacerPersistenteTests.AsignarLote_PorAlmacenPersisteYActualizaMemoria` verifica el flujo completo contra SQLite.
+
+**Tabla 42**  
+*Lote de los datos de prueba (`Electro.Consola --ffd 10`)*
+
+[PEGAR RESULTADO: salida de `--ffd 10` (asignaciones por vehículo y carga antes y después)]
+
+*Análisis esperado:* los tres pedidos del Almacén Central Norte (1, 2 y 3) se asignan a CLM-101 y los tres del Almacén Central Sur (4, 5 y 6) a CLM-201, colocados de mayor a menor volumen. Ninguno queda sin lugar, porque el lote ocupa 1.36 m³ en el Norte y 0.75 m³ en el Sur, frente a 12 m³ de capacidad de cada camioneta. La cola queda vacía y la carga de cada vehículo aumenta exactamente en la suma de sus paquetes.

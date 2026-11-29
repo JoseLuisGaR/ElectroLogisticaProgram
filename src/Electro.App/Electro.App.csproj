@@ -1,0 +1,19 @@
+<!-- Ruta: src/Electro.App/Electro.App.csproj · Responsable: A -->
+<!-- Windows Forms: solo compila y se ejecuta en Windows. No referencia Microsoft.Data.Sqlite
+     (Core lo declara con PrivateAssets="compile"), así que aquí no puede escribirse SQL. -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Electro.App</RootNamespace>
+    <AssemblyName>Electro.App</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Electro.Core\Electro.Core.csproj" />
+  </ItemGroup>
+
+</Project>

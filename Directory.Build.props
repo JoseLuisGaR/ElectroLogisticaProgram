@@ -1,0 +1,16 @@
+<!-- Ruta: Directory.Build.props · Responsable: A -->
+<!-- Propiedades comunes a los cuatro proyectos. ImplicitUsings se desactiva para que
+     System.Linq y System.Collections.Generic no se importen de forma global en Electro.Core. -->
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Authors>Torres Romo, S. E.; Pérez Romo, B. S.; García Robinson, J. L.</Authors>
+    <Company>Instituto Tecnológico de Monclova</Company>
+    <Product>ElectroLogística</Product>
+    <NeutralLanguage>es-MX</NeutralLanguage>
+  </PropertyGroup>
+</Project>

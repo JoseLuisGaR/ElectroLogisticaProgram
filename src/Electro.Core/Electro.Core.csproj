@@ -1,0 +1,34 @@
+<!-- Ruta: src/Electro.Core/Electro.Core.csproj · Responsable: A -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Electro.Core</RootNamespace>
+    <AssemblyName>Electro.Core</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- La documentación XML se completa en la Fase 7; mientras tanto no se exige en cada miembro. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 10.0.15 o superior: las versiones anteriores dependen de SQLitePCLRaw 2.1.11,
+         con vulnerabilidad alta publicada (GHSA-2m69-gcr7-jv3q). -->
+    <!-- PrivateAssets="compile": los proyectos que referencian Core reciben SQLite en tiempo
+         de ejecución, pero no pueden compilar contra él. Así Electro.App no puede contener SQL;
+         Consola y Tests lo referencian de forma explícita cuando lo necesitan. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" PrivateAssets="compile" />
+  </ItemGroup>
+
+  <!-- Los scripts DDL/DML viven en /sql y se embeben para que pruebas y consola
+       puedan crear bases sin depender de rutas en disco. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\sql\*.sql"
+                      LogicalName="Electro.Core.Sql.%(Filename)%(Extension)"
+                      Link="Sql\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Electro.Tests" />
+  </ItemGroup>
+
+</Project>

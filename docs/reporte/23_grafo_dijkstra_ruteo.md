@@ -67,6 +67,12 @@ Lectura de la traza:
 - **Sin entradas obsoletas en esta red.** Desde ALM-NTE ninguna distancia mejora después de fijarse por primera vez; el mecanismo de inserción perezosa se ejercita en `DijkstraTests.InsercionPerezosa_DescartaEntradasObsoletas`, donde B entra con 4 y luego mejora a 3.
 - **Destino inalcanzable.** DOM-09 termina en ∞: su única entrada, el tramo 41 desde ACO-PON, está cerrada.
 
+### Reconstrucción recursiva del camino e inalcanzables
+
+`ReconstructorCamino.Reconstruir` aplica la definición recursiva del camino: el camino a x es el camino al predecesor de x seguido de x. La recursión baja hasta el origen y, al regresar, escribe los nodos de origen a destino sin tener que invertir la lista. Su profundidad es el número de nodos del camino, ≤ V (4 para ALM-NTE → ACO-CEN → ALM-SUR → DOM-05, con 26 min y 10.5 km). Para una red urbana de cientos de nodos queda muy lejos del límite de la pila de .NET. Si los predecesores formaran un ciclo por datos corruptos, la profundidad superaría V; eso se detecta y se informa en lugar de desbordar la pila.
+
+Un destino con distancia ∞ devuelve un `ResultadoCamino` explícito con `Alcanzable = false`, camino vacío y un motivo. Así la interfaz y la hoja de ruta pueden mostrarlo («DOM-09 · INALCANZABLE») en lugar de fallar.
+
 ### Varias paradas: vecino más cercano
 
 Ordenar las paradas de un vehículo para minimizar el recorrido total es el **problema del viajante** (TSP), NP-difícil. Se usa la heurística del **vecino más cercano** sobre las distancias de Dijkstra:

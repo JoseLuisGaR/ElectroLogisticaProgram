@@ -86,3 +86,16 @@ En los tres casos el nodo retirado queda sin enlaces y sin valor, para que el re
 | Espacio total | O(n) | O(n) | — |
 
 Las inserciones y eliminaciones posteriores a la carga son las de un ABB estándar y pueden alejar el árbol del balance. Como mejora opcional, la guía menciona AVL; aquí no se implementó, porque el índice se reconstruye balanceado cada vez que la aplicación inicia o recarga.
+
+### Índices y consultas de catálogo en SQLite
+
+**Búsquedas exactas y búsquedas por rango.** Las búsquedas exactas (SKU, guía) usan el ABB. Los filtros por rango de precio, marca, categoría o texto del nombre usan SQLite con consultas **parametrizadas**: `CatalogoDao.Filtrar` concatena solo fragmentos fijos del código y pasa cada valor como parámetro, y escapa los comodines `%` y `_` del texto del usuario. Agregar únicamente las condiciones presentes permite que el planificador use `ix_electrodomesticos_marca` o `ix_electrodomesticos_categoria`. La prueba `PlanDeConsulta_UsaElIndice` lo comprueba con `EXPLAIN QUERY PLAN` para SKU, marca, categoría, cliente y número de guía. `Filtrar_TextoMaliciosoNoAlteraLaConsulta` demuestra que una entrada como `x' OR '1'='1` no altera la consulta.
+
+### Por qué un ABB en memoria si SQLite ya indexa con árboles B
+
+SQLite implementa sus índices como árboles B+ paginados en disco (SQLite Consortium, s. f.). El ABB en memoria se justifica por cuatro razones:
+
+1. **Búsqueda sin acceso a disco ni a la capa SQL.** Una búsqueda en el ABB recorre a lo más ⌈log₂(n+1)⌉ nodos ya presentes en memoria. Una consulta a SQLite debe preparar la sentencia, enlazar parámetros, recorrer páginas del árbol B (posiblemente leerlas del disco o de la caché) y materializar la fila como objeto.
+2. **Mismos objetos que usa la lógica.** El ABB devuelve el `Electrodomestico` o el `Paquete` que el resto del sistema comparte. Por ejemplo, un cambio de precio se refleja en el objeto en cuanto se confirma en SQLite.
+3. **Separación de responsabilidades.** SQLite sigue siendo la fuente de verdad y resuelve las consultas que un ABB por clave no puede resolver eficientemente (rangos de precio, filtros por marca); el ABB atiende las búsquedas exactas de alta frecuencia en el mostrador.
+4. **Propósito académico.** La guía pide implementar y medir la estructura; el benchmark compara empíricamente su costo logarítmico contra el lineal.

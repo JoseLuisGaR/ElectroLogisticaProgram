@@ -19,6 +19,74 @@ Los tres algoritmos implementan `IOrdenador<T>` y reciben un `IComparador<T>` pr
 
 Divide el rango a la mitad, ordena cada mitad recursivamente y las **mezcla** usando un único búfer auxiliar de n elementos, reservado una vez por llamada. Su costo es Θ(n log n) en **todos** los casos, porque siempre divide igual y mezcla todo. Es **estable**: a igualdad toma el elemento de la izquierda, así que pedidos con la misma urgencia conservan su orden de llegada (lo comprueba `EsEstable_ConservaElOrdenDeLosIguales`). La recursión tiene profundidad ⌈log₂ n⌉.
 
+### Inserción como referencia
+
+`InsertionSort` es Θ(n²) en promedio y Θ(n) con datos ya ordenados. Solo se usa como curva de referencia cuadrática y se limita a **10,000 elementos**; por encima lanza una excepción y el banco lo omite.
+
+**Tabla 52**  
+*Complejidad de los algoritmos de ordenamiento*
+
+| Algoritmo | Mejor caso | Promedio | Peor caso | Espacio adicional | Estable |
+|---|---|---|---|---|---|
+| QuickSort (mediana de 3, 3 vías) | O(n) (todas las claves iguales) | O(n log n); O(n·k) con k claves distintas | O(n²) (muy improbable con mediana de tres) | O(log n) de pila | No |
+| MergeSort | Θ(n log n) | Θ(n log n) | Θ(n log n) | O(n) búfer + O(log n) de pila | Sí |
+| InsertionSort | Θ(n) (ya ordenado) | Θ(n²) | Θ(n²) | O(1) | Sí |
+
+### Banco de pruebas
+
+`BancoBenchmarks` (A) mide QuickSort, MergeSort e InsertionSort (solo n ≤ 10,000) con **10,000, 50,000 y 100,000 pedidos** aleatorios (semilla 2026) y ya ordenados, por **urgencia** (5 claves muy repetidas) y por **precio** (claves casi todas distintas). El protocolo:
+
+- Compilación Release.
+- 1 corrida de calentamiento para el JIT y 5 corridas medidas con `Stopwatch`.
+- Antes de cada corrida se copia el arreglo base; la copia no se cronometra.
+- Se reportan el promedio y la desviación estándar muestral.
+- Tras la primera corrida se verifica que el resultado quedó ordenado.
+
+El CSV usa `CultureInfo.InvariantCulture` e incluye las curvas teóricas n log n, n², n y log n escaladas con un factor k = t₁ / f(n₁) ajustado al primer punto de cada serie, de modo que la curva teórica pasa por la primera medición y lo que se compara es la **forma** de crecimiento.
+
+Comandos:
+
+```powershell
+dotnet run -c Release --project src/Electro.Consola -- --bench-orden
+```
+
+```powershell
+python scripts/graficas.py
+```
+
+**Tabla 53**  
+*Tiempos de ordenamiento (ms)*
+
+[PEGAR RESULTADO: bench_ordenamiento.csv]
+
+**Figura 9**  
+*QuickSort vs. MergeSort por escenario*
+
+[PEGAR RESULTADO: graficas/ordenamiento_comparacion.png]
+
+**Figura 10**  
+*Empírico vs. teórico, datos aleatorios por urgencia*
+
+[PEGAR RESULTADO: graficas/ordenamiento_aleatorio_urgencia.png]
+
+**Figura 11**  
+*Empírico vs. teórico, datos ya ordenados por urgencia*
+
+[PEGAR RESULTADO: graficas/ordenamiento_ordenado_urgencia.png]
+
+**Figura 12**  
+*Empírico vs. teórico, datos aleatorios y ordenados por precio*
+
+[PEGAR RESULTADO: graficas/ordenamiento_aleatorio_precio.png y graficas/ordenamiento_ordenado_precio.png]
+
+*Análisis esperado:*
+
+- **MergeSort** debe seguir n log n en los cuatro escenarios con tiempos parecidos entre sí, porque su trabajo no depende del orden de los datos. De 10,000 a 100,000 elementos debe multiplicarse por cerca de 12.5 (100,000·log 100,000 ÷ 10,000·log 10,000).
+- **QuickSort por urgencia** debe ser el más rápido y crecer casi linealmente: con 5 claves distintas, las tres vías lo reducen a unas cuantas pasadas de O(n), así que puede quedar por debajo de la curva n log n.
+- **QuickSort por precio** debe seguir n log n. Con datos ya ordenados no debe degradarse, gracias a la mediana de tres; suele ser incluso más rápido que con datos aleatorios, porque las particiones salen balanceadas y hay pocos intercambios.
+- **InsertionSort** debe crecer cuadráticamente con datos aleatorios (pegado a la curva n²) y ser casi instantáneo con datos ya ordenados (Θ(n)). Esto muestra por qué no se usa para 50,000 o 100,000 elementos.
+- **Desviación estándar:** si en algún punto supera el 10 % del promedio, conviene repetir con más corridas y documentar la carga del equipo.
+
 ### Rendimiento en SQLite
 
 **Carga masiva.** `BenchmarkCargaMasiva` (C) inserta n electrodomésticos en una base nueva (la creación no se cronometra) de dos maneras:

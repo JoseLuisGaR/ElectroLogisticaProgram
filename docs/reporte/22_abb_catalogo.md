@@ -99,3 +99,34 @@ SQLite implementa sus índices como árboles B+ paginados en disco (SQLite Conso
 2. **Mismos objetos que usa la lógica.** El ABB devuelve el `Electrodomestico` o el `Paquete` que el resto del sistema comparte. Por ejemplo, un cambio de precio se refleja en el objeto en cuanto se confirma en SQLite.
 3. **Separación de responsabilidades.** SQLite sigue siendo la fuente de verdad y resuelve las consultas que un ABB por clave no puede resolver eficientemente (rangos de precio, filtros por marca); el ABB atiende las búsquedas exactas de alta frecuencia en el mostrador.
 4. **Propósito académico.** La guía pide implementar y medir la estructura; el benchmark compara empíricamente su costo logarítmico contra el lineal.
+
+### Benchmark: ABB frente a búsqueda secuencial
+
+`BenchmarkBusquedaAbb` mide, para n = 10,000, 50,000 y 100,000 claves, el tiempo de 10,000 búsquedas por corrida (mitad claves existentes y mitad inexistentes, el peor caso de la búsqueda secuencial) en tres variantes:
+
+- ABB con construcción balanceada.
+- ABB construido insertando las claves en orden aleatorio.
+- Búsqueda secuencial en un arreglo desordenado.
+
+Se ejecuta en Release con 1 corrida de calentamiento y 5 medidas con `Stopwatch`, semilla 2026 (`Electro.Consola --bench-abb`), y exporta `resultados/bench_abb.csv`.
+
+**Tabla 45**  
+*Tiempo de 10,000 búsquedas y altura del árbol*
+
+[PEGAR RESULTADO: bench_abb.csv]
+
+**Figura 7**  
+*Tiempo de búsqueda: ABB balanceado, ABB aleatorio y secuencial, con curvas teóricas log n y n*
+
+[PEGAR RESULTADO: graficas/abb_vs_secuencial.png]
+
+**Figura 8**  
+*Altura del ABB frente a ⌈log₂(n+1)⌉*
+
+[PEGAR RESULTADO: graficas/altura_abb.png]
+
+*Análisis esperado:*
+
+- **ABB balanceado:** la altura debe coincidir exactamente con ⌈log₂(n+1)⌉ (14, 16 y 17) y las comparaciones promedio deben ser cercanas a la altura. Su tiempo debe crecer muy lentamente, siguiendo log n: de 10,000 a 100,000 claves la altura solo pasa de 14 a 17.
+- **ABB por inserción aleatoria:** debe quedar algo más alto, con una altura esperada de orden 2·ln n ≈ 1.39·log₂ n, pero sigue siendo logarítmico.
+- **Búsqueda secuencial:** debe crecer linealmente. Al multiplicar n por 10, el tiempo se multiplica por cerca de 10, con unas n/2 comparaciones promedio en las búsquedas exitosas y n en las fallidas. La distancia entre las curvas crece con n, que es exactamente la diferencia entre O(log n) y O(n).

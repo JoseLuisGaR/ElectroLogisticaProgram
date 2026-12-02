@@ -182,6 +182,34 @@ public class DeshacerPersistenteTests
     }
 
     [Fact]
+    public void Entrega_Repetida_NoDescargaDosVecesYSobreviveAlReabrir()
+    {
+        using BaseDatosTemporal bd = BaseDatosTemporal.Crear();
+        SistemaElectro sistema = bd.AbrirSistema();
+        sistema.Despacho.MarcarEnRuta(7);
+        sistema.Despacho.MarcarEntregado(7);
+
+        var repetido = sistema.Despacho.MarcarEntregado(7);
+
+        Assert.True(repetido.SinCambios);
+        Assert.Equal(0.45, sistema.Memoria.Flota.Buscar(3)!.VolumenUsadoM3, 6);
+        SistemaElectro reabierto = bd.AbrirSistema();
+        Assert.Equal(0.45, reabierto.Memoria.Flota.Buscar(3)!.VolumenUsadoM3, 6);
+    }
+
+    [Fact]
+    public void Entregar_DesdeAsignado_LanzaYConservaLaCarga()
+    {
+        using BaseDatosTemporal bd = BaseDatosTemporal.Crear();
+        SistemaElectro sistema = bd.AbrirSistema();
+
+        Assert.Throws<DatosInvalidosException>(() => sistema.Despacho.MarcarEntregado(7));
+
+        Assert.Equal(1.02, sistema.Memoria.Flota.Buscar(3)!.VolumenUsadoM3, 6);
+        Assert.Equal(EstadoPedido.Asignado, sistema.Ventas.ObtenerPedido(7).Estado);
+    }
+
+    [Fact]
     public void Recepcion_BufferCircularLleno_RechazaYProcesaElResto()
     {
         using BaseDatosTemporal bd = BaseDatosTemporal.Crear();

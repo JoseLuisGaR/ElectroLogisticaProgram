@@ -189,6 +189,52 @@ public class RegistroVentasDaoTests
     }
 
     [Fact]
+    public void AvanzarEstado_AsignadoAEntregado_SeRechazaSinTocarNada()
+    {
+        using BaseDatosTemporal bd = BaseDatosTemporal.Crear();
+        RegistroVentasDao dao = new RegistroVentasDao(bd.Fabrica);
+
+        Assert.Throws<DatosInvalidosException>(() => dao.AvanzarEstado(7, EstadoPedido.Entregado, Fecha));
+
+        Assert.Equal("ASIGNADO", bd.Escalar("SELECT estado FROM pedidos WHERE id_pedido = 7"));
+        Assert.Equal(1, bd.Contar("SELECT vigente FROM asignaciones_envio WHERE id_asignacion = 4"));
+    }
+
+    [Fact]
+    public void Entregar_AnulaLaAsignacionEnLaMismaTransaccion()
+    {
+        using BaseDatosTemporal bd = BaseDatosTemporal.Crear();
+        RegistroVentasDao dao = new RegistroVentasDao(bd.Fabrica);
+
+        dao.AvanzarEstado(7, EstadoPedido.EnRuta, Fecha);
+        Assert.Equal(1, bd.Contar("SELECT vigente FROM asignaciones_envio WHERE id_asignacion = 4"));   // en tránsito sigue asignado
+        ResultadoOperacion r = dao.AvanzarEstado(7, EstadoPedido.Entregado, Fecha);
+
+        Assert.True(r.Acciones.HasFlag(AccionMemoria.LiberarCargaVehiculo));
+        Assert.False(r.SinCambios);
+        Assert.Equal(0, bd.Contar("SELECT vigente FROM asignaciones_envio WHERE id_asignacion = 4"));
+        Assert.Equal(0, bd.Contar("SELECT COUNT(*) FROM asignaciones_envio WHERE id_envio = 7 AND vigente = 1"));
+    }
+
+    [Fact]
+    public void Entregar_DosVeces_NoCambiaNadaLaSegunda()
+    {
+        using BaseDatosTemporal bd = BaseDatosTemporal.Crear();
+        RegistroVentasDao dao = new RegistroVentasDao(bd.Fabrica);
+        dao.AvanzarEstado(9, EstadoPedido.Entregado, Fecha);
+        long historial = bd.Contar("SELECT COUNT(*) FROM historial_estados_pedido WHERE id_pedido = 9");
+
+        ResultadoOperacion repetido = dao.AvanzarEstado(9, EstadoPedido.Entregado, Fecha);
+
+        Assert.True(repetido.SinCambios);
+        Assert.Equal(AccionMemoria.Ninguna, repetido.Acciones);
+        Assert.Null(repetido.IdVehiculoLiberado);
+        Assert.Equal(EstadoPedido.Entregado, repetido.EstadoNuevo);
+        Assert.Equal(historial, bd.Contar("SELECT COUNT(*) FROM historial_estados_pedido WHERE id_pedido = 9"));
+        Assert.Equal("ENTREGADO", bd.Escalar("SELECT estado FROM envios WHERE id_pedido = 9"));
+    }
+
+    [Fact]
     public void Revertir_TopeDelDml_DeshaceLaDevolucion()
     {
         using BaseDatosTemporal bd = BaseDatosTemporal.Crear();

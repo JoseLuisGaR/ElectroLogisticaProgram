@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using Electro.App.Diseno;
 using Electro.Core.Comun;
+using Electro.Core.Datos.Dao;
 using Electro.Core.Despacho;
 using Electro.Core.Dominio.Logistica;
 using Electro.Core.Dominio.Ventas;
@@ -29,7 +30,10 @@ public sealed class PestanaDespacho : UserControl, IPestanaModulo
     private readonly Label _tope = new Label { Dock = DockStyle.Top, Height = 28, AutoEllipsis = true, Font = Tema.CuerpoFuerte, TextAlign = ContentAlignment.MiddleLeft };
     private readonly BindingList<string> _historialVista = new BindingList<string>();
     private readonly ListBox _historial = new ListBox { BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false };
+    private readonly Label _estadoPedido = new Label { AutoSize = true, Font = Tema.CuerpoFuerte, Margin = new Padding(Tema.EspacioS, 8, Tema.EspacioS, 0) };
     private readonly Button _deshacer;
+    private Button? _enRuta;
+    private Button? _entregado;
     private SistemaElectro? _sistema;
 
     public PestanaDespacho()
@@ -128,7 +132,55 @@ public sealed class PestanaDespacho : UserControl, IPestanaModulo
         _tope.Text = tope == null ? "No hay operaciones para deshacer." : "Tope: " + tope.Descripcion();
         _tope.ForeColor = tope == null ? Tema.TextoSecundario : Tema.Texto;
         _deshacer.Enabled = _sistema.Deshacer.PuedeDeshacer;
+        ActualizarEstadoPedido();
     }
+
+    /// <summary>
+    /// Muestra el estado actual del pedido escrito y solo habilita la acción válida (Figura 1):
+    /// «Marcar en ruta» si está Asignado y «Marcar entregado» si está En ruta.
+    /// </summary>
+    private void ActualizarEstadoPedido()
+    {
+        if (_enRuta == null || _entregado == null)
+        {
+            return;
+        }
+        EstadoPedido? estado = null;
+        string texto;
+        if (_sistema == null)
+        {
+            texto = "";
+        }
+        else
+        {
+            try
+            {
+                Pedido pedido = _sistema.Ventas.ObtenerPedido((long)_idPedido.Value);
+                estado = pedido.Estado;
+                texto = $"{pedido.Folio} · {NombreEstado(pedido.Estado)}";
+            }
+            catch (EntidadNoEncontradaException)
+            {
+                texto = "No existe";
+            }
+        }
+        _estadoPedido.Text = texto;
+        _estadoPedido.ForeColor = estado switch
+        {
+            EstadoPedido.Asignado or EstadoPedido.EnRuta => Tema.Info,
+            EstadoPedido.Entregado => Tema.Exito,
+            null => Tema.Peligro,
+            _ => Tema.TextoSecundario
+        };
+        _enRuta.Enabled = estado == EstadoPedido.Asignado;
+        _entregado.Enabled = estado == EstadoPedido.EnRuta;
+    }
+
+    private static string NombreEstado(EstadoPedido estado) => estado switch
+    {
+        EstadoPedido.EnRuta => "En ruta",
+        _ => estado.ToString()
+    };
 
     /// <summary>Urgencia 5 en rojo y negrita: el número sigue visible, el color solo refuerza.</summary>
     private void ResaltarUrgencia(object? sender, DataGridViewCellFormattingEventArgs e)
@@ -177,11 +229,45 @@ public sealed class PestanaDespacho : UserControl, IPestanaModulo
 
     private Control BarraEntregas()
     {
-        Button enRuta = Tema.Boton("Marcar en ruta", EstiloBoton.Secundario,
-            () => Ejecutar(() => $"Pedido {_sistema!.Despacho.MarcarEnRuta((long)_idPedido.Value).Resumen.Folio} en ruta."));
-        Button entregado = Tema.Boton("Marcar entregado", EstiloBoton.Secundario,
-            () => Ejecutar(() => $"Pedido {_sistema!.Despacho.MarcarEntregado((long)_idPedido.Value).Resumen.Folio} entregado."));
-        return Tema.Fila(Tema.Etiqueta("Pedido", enLinea: true), _idPedido, enRuta, entregado);
+        _enRuta = Tema.Boton("Marcar en ruta", EstiloBoton.Secundario,
+            () => Avanzar(id => _sistema!.Despacho.MarcarEnRuta(id), "en ruta", "ya estaba en ruta"),
+            "Solo para pedidos Asignados: registra la salida del vehículo.");
+        _entregado = Tema.Boton("Marcar entregado", EstiloBoton.Secundario,
+            () => Avanzar(id => _sistema!.Despacho.MarcarEntregado(id), "entregado: carga liberada del vehículo", "ya estaba entregado"),
+            "Solo para pedidos En ruta: confirma la entrega y libera la carga del vehículo.");
+        _idPedido.ValueChanged += (_, _) => ActualizarEstadoPedido();
+        ActualizarEstadoPedido();
+        return Tema.Fila(Tema.Etiqueta("Pedido", enLinea: true), _idPedido, _estadoPedido, _enRuta, _entregado);
+    }
+
+    private void Avanzar(Func<long, ResultadoOperacion> accion, string exito, string sinCambios)
+    {
+        if (_sistema == null || _enRuta == null || _entregado == null)
+        {
+            return;
+        }
+        // Se deshabilitan antes de ejecutar para que un doble clic no dispare la acción dos veces;
+        // Refrescar vuelve a habilitar solo la que corresponda al estado nuevo.
+        _enRuta.Enabled = false;
+        _entregado.Enabled = false;
+        try
+        {
+            var resultado = accion((long)_idPedido.Value);
+            Refrescar();
+            if (resultado.SinCambios)
+            {
+                Avisos.Info($"El pedido {resultado.Resumen.Folio} {sinCambios}; no se hizo ningún cambio.");
+            }
+            else
+            {
+                Avisos.Exito($"Pedido {resultado.Resumen.Folio} {exito}.");
+            }
+        }
+        catch (ElectroException ex)
+        {
+            ActualizarEstadoPedido();
+            Avisos.Error(ex.Message);
+        }
     }
 
     private void Deshacer()

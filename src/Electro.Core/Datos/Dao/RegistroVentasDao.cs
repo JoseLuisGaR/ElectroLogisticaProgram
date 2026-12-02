@@ -240,12 +240,30 @@ public sealed class RegistroVentasDao : IRegistroVentasDao
 
     // ───────────────────────────── Avance de estado ─────────────────
 
+    /// <remarks>
+    /// Solo ASIGNADO → EN_RUTA y EN_RUTA → ENTREGADO (Figura 1). Pedir el estado que el pedido ya
+    /// tiene (por ejemplo, entregar dos veces) no escribe nada y devuelve <c>SinCambios = true</c>
+    /// sin acciones de memoria, para no descargar el vehículo dos veces. Al entregar se anula la
+    /// asignación vigente en la misma transacción, igual que al cancelar.
+    /// </remarks>
     public ResultadoOperacion AvanzarEstado(long idPedido, EstadoPedido nuevo, DateTime fecha)
     {
         return _ejecutor.Ejecutar((c, t) =>
         {
             Pedido pedido = PedidoExistente(c, t, idPedido);
             Paquete paquete = _envios.ObtenerPorPedido(c, t, idPedido)!;
+            if (pedido.Estado == nuevo && (nuevo == EstadoPedido.EnRuta || nuevo == EstadoPedido.Entregado))
+            {
+                return new ResultadoOperacion
+                {
+                    Resumen = pedido.ARResumen(),
+                    Paquete = paquete,
+                    EstadoAnterior = pedido.Estado,
+                    EstadoNuevo = nuevo,
+                    Acciones = AccionMemoria.Ninguna,
+                    SinCambios = true
+                };
+            }
             EstadoEnvio estadoEnvio;
             AccionMemoria acciones = AccionMemoria.ActualizarEstadoGuia;
             long? vehiculoLiberado = null;
@@ -256,9 +274,11 @@ public sealed class RegistroVentasDao : IRegistroVentasDao
             else if (pedido.Estado == EstadoPedido.EnRuta && nuevo == EstadoPedido.Entregado)
             {
                 estadoEnvio = EstadoEnvio.Entregado;
-                vehiculoLiberado = _flota.ObtenerAsignacionVigente(c, t, paquete.IdEnvio)?.IdVehiculo;
-                if (vehiculoLiberado != null)
+                AsignacionVigente? asignacion = _flota.ObtenerAsignacionVigente(c, t, paquete.IdEnvio);
+                if (asignacion != null)
                 {
+                    _flota.AnularAsignacion(c, t, asignacion.IdAsignacion);
+                    vehiculoLiberado = asignacion.IdVehiculo;
                     acciones |= AccionMemoria.LiberarCargaVehiculo;
                 }
             }

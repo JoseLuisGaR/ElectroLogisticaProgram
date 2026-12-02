@@ -58,6 +58,12 @@ public sealed class ResultadoOperacion
 
     /// <summary>null si la operación no se registra en la bitácora.</summary>
     public OperacionRegistrada? Operacion { get; init; }
+
+    /// <summary>
+    /// true si el pedido ya estaba en el estado pedido (por ejemplo, entregar dos veces): no se
+    /// escribió nada en SQLite y la memoria no debe cambiar.
+    /// </summary>
+    public bool SinCambios { get; init; }
 }
 
 /// <summary>Reasignación confirmada.</summary>

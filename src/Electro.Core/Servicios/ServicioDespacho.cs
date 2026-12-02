@@ -45,7 +45,10 @@ public sealed class ServicioDespacho
     private ResultadoOperacion Avanzar(long idPedido, EstadoPedido nuevo)
     {
         ResultadoOperacion resultado = _ventas.AvanzarEstado(idPedido, nuevo, _reloj.Ahora);
-        _memoria.AplicarOperacion(resultado);
+        if (!resultado.SinCambios)
+        {
+            _memoria.AplicarOperacion(resultado);
+        }
         return resultado;
     }
 }

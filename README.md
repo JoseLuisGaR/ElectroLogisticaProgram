@@ -8,7 +8,7 @@ Proyecto integrador de **Estructura de Datos (AED-1026)** e **Ingeniería de Sof
 
 | Perfil | Integrante | Enfoque |
 |---|---|---|
-| A | Stephanny Elizabeth Torres Romo | Arquitectura, grafos y rendimiento |
+| A | Stephanny Elizabeth Montalvo Ontiveros | Arquitectura, grafos y rendimiento |
 | B | Bárbara Sofía Pérez Romo | Despacho, estructuras lineales, ABB y QA |
 | C | José Luis García Robinson | Persistencia SQLite y gestión |
 

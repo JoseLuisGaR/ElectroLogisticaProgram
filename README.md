@@ -1,4 +1,4 @@
-<!-- Ruta: README.md · Responsable: B (Bárbara Sofía Pérez Romo) -->
+<!-- Ruta: README.md · Responsable: B (Bárbara Sofía Montalvo Ontiveros) -->
 
 # ElectroLogística
 
@@ -8,8 +8,8 @@ Proyecto integrador de **Estructura de Datos (AED-1026)** e **Ingeniería de Sof
 
 | Perfil | Integrante | Enfoque |
 |---|---|---|
-| A | Stephanny Elizabeth Montalvo Ontiveros | Arquitectura, grafos y rendimiento |
-| B | Bárbara Sofía Pérez Romo | Despacho, estructuras lineales, ABB y QA |
+| A | Stephanny Elizabeth Torres Romo | Arquitectura, grafos y rendimiento |
+| B | Bárbara Sofía Montalvo Ontiveros | Despacho, estructuras lineales, ABB y QA |
 | C | José Luis García Robinson | Persistencia SQLite y gestión |
 
 ---

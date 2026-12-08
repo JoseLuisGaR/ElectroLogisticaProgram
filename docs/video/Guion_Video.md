@@ -34,7 +34,7 @@ Los tres integrantes exponen **teoría, base de datos, gestión del proyecto y e
 | 13:00–14:45 | Grafo, Dijkstra y ruteo dinámico | A | Lista de adyacencia; inserción perezosa; reconstrucción recursiva; DOM-09 inalcanzable; criterio exacto de rutas afectadas | Pestaña Rutas: traza ALM-NTE → DOM-05; planificar CLM-201 (DOM-09 inalcanzable); abrir tramo 41 → ruta nueva; cerrar tramo 3 → solo CLM-101 se recalcula |
 | 14:45–16:00 | Ordenamiento y rendimiento | B → A | B: QuickSort con mediana de tres y 3 vías (urgencia con claves repetidas). A: banco en Release y gráficas teóricas vs. empíricas; ABB vs. secuencial | `QuickSort3Vias.cs`; gráficas de `resultados/graficas/` |
 | 16:00–17:00 | Memoria y recuperación | C → A | C: matar el proceso a mitad de la transacción → SQLite revierte. A: nodos liberados con `WeakReference`; instantáneas del montón; `SqliteConnection` = 0 | `RecuperacionTransaccionTests` en verde; captura de las herramientas de diagnóstico |
-| 17:00–17:40 | Pruebas | B | 353 casos por fase: unitarias, de datos, de integración, casos límite y recuperación | `dotnet test` o el Explorador de pruebas con el total |
+| 17:00–17:40 | Pruebas | B | 437 casos por fase: unitarias, de datos, de integración, casos límite y recuperación | `dotnet test` o el Explorador de pruebas con el total |
 | 17:40–18:30 | Cierre | Los tres | Una conclusión personal de cada uno (20 s) y el enlace al repositorio | Cada integrante en cámara; diapositiva final con nombres y matrículas |
 
 ## Preparación de la demostración

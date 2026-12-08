@@ -3,7 +3,7 @@
 <!--
 GENERAR EL PDF (desde docs/reporte, con Pandoc y una distribución de LaTeX con XeLaTeX, por ejemplo MiKTeX):
 
-pandoc metadata.yaml 00_portada.md 01_resumen_ejecutivo.md 10_viabilidad_costo_beneficio.md 11_requerimientos_casos_uso.md 12_integridad_riesgos_gantt.md 13_arquitectura_uml.md 14_modelo_relacional.md 15_plan_pruebas_resultados.md 20_estructuras_lineales_buffer.md 21_despacho_deshacer_ffd.md 22_abb_catalogo.md 23_grafo_dijkstra_ruteo.md 24_ordenamiento_rendimiento.md 25_memoria_recursos.md 30_conclusiones.md 40_referencias.md 50_cumplimiento_rubricas.md --resource-path=.:../../resultados:capturas --pdf-engine=xelatex -o Reporte_Tecnico.pdf
+pandoc metadata.yaml 00_portada.md 01_resumen_ejecutivo.md 10_viabilidad_costo_beneficio.md 11_requerimientos_casos_uso.md 12_integridad_riesgos_gantt.md 13_arquitectura_uml.md 14_modelo_relacional.md 15_plan_pruebas_resultados.md 20_estructuras_lineales_buffer.md 21_despacho_deshacer_ffd.md 22_abb_catalogo.md 23_grafo_dijkstra_ruteo.md 24_ordenamiento_rendimiento.md 25_memoria_recursos.md 26_red_capacidades_auditoria.md 30_conclusiones.md 40_referencias.md 50_cumplimiento_rubricas.md --resource-path=.:../../resultados:capturas --pdf-engine=xelatex -o Reporte_Tecnico.pdf
 
 Diagramas Mermaid: Pandoc no los dibuja por sí solo. Opción 1: instalar el filtro (npm install --global mermaid-filter)
 y agregar  --filter mermaid-filter  al comando. Opción 2: exportar cada diagrama a PNG en https://mermaid.live

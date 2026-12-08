@@ -16,7 +16,7 @@ El proyecto cumplió su propósito: una aplicación funcional de venta, inventar
 
 **Disciplina de persistencia.** La decisión de mayor impacto fue tratar a SQLite como la única fuente de verdad: escribir primero en una transacción y actualizar la memoria solo después del COMMIT. Concentrar esa regla en un único ejecutor transaccional evitó errores difíciles de encontrar. La prueba de recuperación lo demostró: al matar el proceso a mitad de una venta, la base no conservó ni el pedido ni el descuento de stock, y la memoria reconstruida coincidió con ella.
 
-**El contrato técnico** de nombres y firmas fijado al inicio permitió trabajar en paralelo, y los 353 casos de prueba encontraron errores reales antes de la entrega:
+**El contrato técnico** de nombres y firmas fijado al inicio permitió trabajar en paralelo, y los 437 casos de prueba encontraron errores reales antes de la entrega:
 
 - Vehículos que cargaban pedidos de otro almacén.
 - Rutas recalculadas sin necesidad.

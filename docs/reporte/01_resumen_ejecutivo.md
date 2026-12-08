@@ -23,7 +23,7 @@ ElectroLogística es una aplicación de escritorio para comercializadoras de ele
 - **Riesgos:** matriz cuantitativa de 16 riesgos con mitigación.
 - **Cronograma:** Gantt con dependencias del 25 de octubre al 25 de noviembre de 2026.
 - **Requerimientos:** 26 funcionales y 15 no funcionales, con trazabilidad a clases y pruebas.
-- **Pruebas:** 353 casos automatizados (unitarias por fase, de datos, de integración, de recuperación tras matar el proceso a mitad de una transacción, de arquitectura y de memoria), todos aprobados.
+- **Pruebas:** 437 casos automatizados (unitarias por fase, de datos, de integración, de recuperación tras matar el proceso a mitad de una transacción, de arquitectura y de memoria), todos aprobados.
 
 Los benchmarks con 10,000, 50,000 y 100,000 elementos y sus gráficas teóricas contra empíricas se generan con la consola y un script de Python.
 

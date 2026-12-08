@@ -5,7 +5,9 @@ public enum TipoCambioTramo
 {
     Cierre,
     Apertura,
-    CambioCosto
+    CambioCosto,
+    /// <summary>Tramo nuevo entre dos nodos: equivale a abrir un tramo que antes costaba ∞.</summary>
+    Conexion
 }
 
 /// <summary>Efecto de un cambio en un tramo: cuántas rutas se evaluaron, cuáles se afectaron y sus versiones nuevas.</summary>

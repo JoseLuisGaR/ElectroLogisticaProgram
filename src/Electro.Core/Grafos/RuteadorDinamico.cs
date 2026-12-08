@@ -202,7 +202,7 @@ public sealed class RuteadorDinamico
         tipo == TipoCambioTramo.Cierre || (tipo == TipoCambioTramo.CambioCosto && tramo.Costo > costoAnterior);
 
     private static bool Mejora(AristaVial tramo, double costoAnterior, TipoCambioTramo tipo) =>
-        tipo == TipoCambioTramo.Apertura || (tipo == TipoCambioTramo.CambioCosto && tramo.Costo < costoAnterior);
+        tipo == TipoCambioTramo.Apertura || tipo == TipoCambioTramo.Conexion || (tipo == TipoCambioTramo.CambioCosto && tramo.Costo < costoAnterior);
 
     private static bool MejoraAlgunNodo(ResultadoDijkstra arbol, AristaVial tramo)
     {

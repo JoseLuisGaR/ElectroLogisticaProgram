@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Electro.Core.Auditoria;
 using Electro.Core.Caminos;
 using Electro.Core.Comun;
 using Electro.Core.Contratos;
@@ -34,9 +35,15 @@ public sealed class ServicioRutas
     private readonly EjecutorTransaccional _ejecutor;
     private readonly EstadoMemoria _memoria;
     private readonly IReloj _reloj;
+    private readonly BitacoraAuditoria _auditoria;
 
-    public ServicioRutas(IRedDao red, IRutaDao rutas, IFlotaDao flota, IFabricaConexiones fabrica, EstadoMemoria memoria, IReloj reloj)
+    /// <summary>Velocidad promedio supuesta (km/min ≈ 30 km/h) para estimar la distancia de un tramo creado desde la matriz.</summary>
+    public const double KmPorMinutoEstimado = 0.5;
+
+    public ServicioRutas(IRedDao red, IRutaDao rutas, IFlotaDao flota, IFabricaConexiones fabrica, EstadoMemoria memoria, IReloj reloj,
+        BitacoraAuditoria? auditoria = null)
     {
+        _auditoria = auditoria ?? new BitacoraAuditoria(Validar.NoNulo(reloj, "reloj"));
         _red = Validar.NoNulo(red, "red");
         _rutas = Validar.NoNulo(rutas, "rutas");
         _flota = Validar.NoNulo(flota, "flota");
@@ -101,7 +108,94 @@ public sealed class ServicioRutas
         return GeneradorHojaDeRuta.Generar(_memoria.Grafo, ruta, placa, _reloj.Ahora, GuiaDeEnvio);
     }
 
-    public ResultadoRecalculo CerrarTramo(long idTramo)
+    /// <summary>
+    /// Conecta dos nodos con un tramo nuevo (modifica la red y, por lo tanto, las rutas): persiste el
+    /// tramo → COMMIT → lo enlaza en la lista de adyacencia → recalcula solo las rutas a las que el
+    /// tramo nuevo acorta algún destino (mismo criterio que la apertura de un tramo).
+    /// </summary>
+    public ResultadoRecalculo ConectarTramo(long idNodoOrigen, long idNodoDestino, double distanciaKm, double costo)
+    {
+        string accion = $"Conectar tramo {CodigoNodo(idNodoOrigen)} → {CodigoNodo(idNodoDestino)}";
+        return _auditoria.Auditar(CategoriaAuditoria.Rutas, accion, () =>
+        {
+            Validar.Positivo(distanciaKm, "distanciaKm");
+            Validar.Positivo(costo, "costo");
+            int origen = Indice(idNodoOrigen);
+            int destino = Indice(idNodoDestino);
+            if (origen == destino)
+            {
+                throw new DatosInvalidosException("destino", "un tramo no puede iniciar y terminar en el mismo nodo.");
+            }
+            if (_memoria.Grafo.BuscarTramoEntre(origen, destino) != null)
+            {
+                throw new DatosInvalidosException("tramo", "ya existe un tramo con ese origen y destino; modifique su costo o ábralo.");
+            }
+            DateTime ahora = _reloj.Ahora;
+            long idTramo = _ejecutor.Ejecutar((c, t) => _red.InsertarTramo(c, t, idNodoOrigen, idNodoDestino, distanciaKm, costo, ahora));
+            _memoria.Grafo.AgregarArista(idTramo, idNodoOrigen, idNodoDestino, distanciaKm, costo, true);
+            return Recalcular(idTramo, double.PositiveInfinity, TipoCambioTramo.Conexion);
+        }, r => DescribirRecalculo(r));
+    }
+
+    /// <summary>Matriz de adyacencia actual de la red (vista densa de la lista de adyacencia).</summary>
+    public MatrizAdyacencia Matriz() => _memoria.Grafo.AMatriz();
+
+    /// <summary>
+    /// Edita la celda [origen, destino] de la matriz de adyacencia. <paramref name="nuevoCosto"/> null
+    /// (o ≤ 0) significa «sin conexión»: cierra el tramo si existe. Un costo en una celda vacía conecta
+    /// un tramo nuevo (distancia estimada con <see cref="KmPorMinutoEstimado"/>); en una celda con tramo
+    /// lo abre si estaba cerrado y cambia su costo. Devuelve los recálculos hechos (puede ser vacío).
+    /// </summary>
+    public ResultadoRecalculo[] ModificarCeldaMatriz(long idNodoOrigen, long idNodoDestino, double? nuevoCosto)
+    {
+        int origen = Indice(idNodoOrigen);
+        int destino = Indice(idNodoDestino);
+        if (origen == destino)
+        {
+            throw new DatosInvalidosException("celda", "la diagonal de la matriz (un nodo consigo mismo) no se puede editar.");
+        }
+        AristaVial? tramo = _memoria.Grafo.BuscarTramoEntre(origen, destino);
+        bool quitar = nuevoCosto == null || nuevoCosto.Value <= 0;
+        ArregloDinamico<ResultadoRecalculo> cambios = new ArregloDinamico<ResultadoRecalculo>();
+        if (tramo == null)
+        {
+            if (!quitar)
+            {
+                double km = Math.Round(nuevoCosto!.Value * KmPorMinutoEstimado, 2);
+                cambios.Agregar(ConectarTramo(idNodoOrigen, idNodoDestino, km > 0 ? km : 0.01, nuevoCosto.Value));
+            }
+            return cambios.ACopia();
+        }
+        if (quitar)
+        {
+            if (tramo.Habilitada)
+            {
+                cambios.Agregar(CerrarTramo(tramo.IdTramo));
+            }
+            return cambios.ACopia();
+        }
+        if (!tramo.Habilitada)
+        {
+            cambios.Agregar(AbrirTramo(tramo.IdTramo));
+        }
+        if (Math.Abs(tramo.Costo - nuevoCosto!.Value) > 1e-9)
+        {
+            cambios.Agregar(CambiarCostoTramo(tramo.IdTramo, nuevoCosto.Value));
+        }
+        return cambios.ACopia();
+    }
+
+    public ResultadoRecalculo CerrarTramo(long idTramo) =>
+        _auditoria.Auditar(CategoriaAuditoria.Rutas, $"Cerrar tramo T{Texto(idTramo)}", () => CerrarTramoInterno(idTramo), DescribirRecalculo);
+
+    public ResultadoRecalculo AbrirTramo(long idTramo) =>
+        _auditoria.Auditar(CategoriaAuditoria.Rutas, $"Abrir tramo T{Texto(idTramo)}", () => AbrirTramoInterno(idTramo), DescribirRecalculo);
+
+    public ResultadoRecalculo CambiarCostoTramo(long idTramo, double nuevoCosto) =>
+        _auditoria.Auditar(CategoriaAuditoria.Rutas, $"Cambiar costo de T{Texto(idTramo)} a {nuevoCosto.ToString("F1", CultureInfo.InvariantCulture)} min",
+            () => CambiarCostoInterno(idTramo, nuevoCosto), DescribirRecalculo);
+
+    private ResultadoRecalculo CerrarTramoInterno(long idTramo)
     {
         AristaVial tramo = Tramo(idTramo);
         if (!tramo.Habilitada)
@@ -114,7 +208,7 @@ public sealed class ServicioRutas
         return Recalcular(idTramo, tramo.Costo, TipoCambioTramo.Cierre);
     }
 
-    public ResultadoRecalculo AbrirTramo(long idTramo)
+    private ResultadoRecalculo AbrirTramoInterno(long idTramo)
     {
         AristaVial tramo = Tramo(idTramo);
         if (tramo.Habilitada)
@@ -127,7 +221,7 @@ public sealed class ServicioRutas
         return Recalcular(idTramo, tramo.Costo, TipoCambioTramo.Apertura);
     }
 
-    public ResultadoRecalculo CambiarCostoTramo(long idTramo, double nuevoCosto)
+    private ResultadoRecalculo CambiarCostoInterno(long idTramo, double nuevoCosto)
     {
         Validar.Positivo(nuevoCosto, "nuevoCosto");
         AristaVial tramo = Tramo(idTramo);
@@ -176,6 +270,15 @@ public sealed class ServicioRutas
         }
         _memoria.Ruteador.RefrescarArboles(idTramo, costoAnterior, tipo);
         return resultado;
+    }
+
+    private static string DescribirRecalculo(ResultadoRecalculo r) =>
+        $"{r.RutasEvaluadas} ruta(s) evaluada(s), {r.CantidadAfectadas} recalculada(s)";
+
+    private string CodigoNodo(long idNodo)
+    {
+        int indice = _memoria.Grafo.IndiceDe(idNodo);
+        return indice >= 0 ? _memoria.Grafo.NodoEn(indice).Codigo : Texto(idNodo);
     }
 
     private long NodoDelAlmacen(long idAlmacen)

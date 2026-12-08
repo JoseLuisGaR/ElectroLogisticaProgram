@@ -108,6 +108,22 @@ public sealed class GrafoLogistico
     /// <summary>Arista del tramo, o null si no existe (O(log E)).</summary>
     public AristaVial? BuscarTramo(long idTramo) => _tramos.Buscar(idTramo, out AristaVial? arista) ? arista : null;
 
+    /// <summary>Tramo dirigido entre dos índices (abierto o cerrado), o null; recorre la lista de adyacencia en O(grado).</summary>
+    public AristaVial? BuscarTramoEntre(int indiceOrigen, int indiceDestino)
+    {
+        for (AristaVial? arista = NodoEn(indiceOrigen).PrimeraSalida; arista != null; arista = arista.Siguiente)
+        {
+            if (arista.Destino.Indice == indiceDestino)
+            {
+                return arista;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Representación alterna de la red como matriz de adyacencia V × V (O(V²) espacio).</summary>
+    public MatrizAdyacencia AMatriz() => MatrizAdyacencia.Construir(this);
+
     public void CerrarTramo(long idTramo)
     {
         AristaVial arista = TramoExistente(idTramo);

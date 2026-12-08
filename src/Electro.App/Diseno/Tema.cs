@@ -1,5 +1,6 @@
 // Ruta: src/Electro.App/Diseno/Tema.cs · Responsable: A
 using System;
+using System.Globalization;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -298,11 +299,15 @@ public static class Tema
                 || columna.ValueType == typeof(double) || columna.ValueType == typeof(decimal)
                 || nombre.StartsWith("Total", StringComparison.Ordinal) || nombre.StartsWith("Precio", StringComparison.Ordinal)
                 || nombre.StartsWith("Volumen", StringComparison.Ordinal) || nombre.StartsWith("Peso", StringComparison.Ordinal)
-                || nombre.StartsWith("Ocupación", StringComparison.Ordinal) || nombre == "Distancia";
+                || nombre.StartsWith("Ocupación", StringComparison.Ordinal) || nombre == "Distancia"
+                || nombre.StartsWith("Capacidad", StringComparison.Ordinal) || nombre.StartsWith("Libre", StringComparison.Ordinal)
+                || nombre.StartsWith("Costo", StringComparison.Ordinal) || nombre.Contains("(ms)", StringComparison.Ordinal);
             if (esNumero)
             {
                 columna.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                 columna.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                columna.DefaultCellStyle.Format = FormatoNumerico(columna);
+                columna.DefaultCellStyle.FormatProvider = CulturaNumeros;
             }
             if (nombre is "Id" or "#" or "Km" or "CP" or "Urgencia" or "Puntaje" or "Iteración")
             {
@@ -314,6 +319,42 @@ public static class Tema
             }
         }
         FijarAnchosMinimos(rejilla);
+    }
+
+    /// <summary>Cultura de los números en pantalla (separador de miles «,» y punto decimal, como Excel en es-MX).</summary>
+    public static readonly CultureInfo CulturaNumeros = CultureInfo.GetCultureInfo("es-MX");
+
+    /// <summary>
+    /// Formato fijo por tipo de dato, como en una hoja de cálculo: dinero (decimal) con 2 decimales y
+    /// símbolo; enteros sin decimales; reales con un número fijo de decimales según la magnitud
+    /// (peso 1, volumen 3, tiempo en ms 3, porcentajes 1, el resto 2). Las columnas de texto no se tocan.
+    /// </summary>
+    public static string FormatoNumerico(DataGridViewColumn columna)
+    {
+        string nombre = columna.Name;
+        Type? tipo = columna.ValueType;
+        if (tipo == typeof(decimal))
+        {
+            return "C2";
+        }
+        if (tipo == typeof(int) || tipo == typeof(long))
+        {
+            return nombre is "Id" or "#" or "Iteración" or "Urgencia" or "Puntaje" ? "0" : "N0";
+        }
+        if (tipo == typeof(double) || tipo == typeof(float))
+        {
+            if (nombre.Contains("Peso", StringComparison.Ordinal) || nombre.Contains('%') || nombre.StartsWith("Ocupación", StringComparison.Ordinal))
+            {
+                return "N1";
+            }
+            if (nombre.Contains("m³", StringComparison.Ordinal) || nombre.Contains("Volumen", StringComparison.Ordinal)
+                || nombre.Contains("ms", StringComparison.Ordinal))
+            {
+                return "N3";
+            }
+            return "N2";
+        }
+        return "";
     }
 
     /// <summary>

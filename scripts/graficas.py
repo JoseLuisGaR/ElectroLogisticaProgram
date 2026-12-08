@@ -7,7 +7,8 @@ Uso (desde la raíz del repositorio):
     python scripts/graficas.py --carpeta otra  # otra carpeta de resultados
 
 Archivos de entrada (los que no existan se omiten con un aviso):
-    bench_ordenamiento.csv   ->  ordenamiento_<escenario>.png y ordenamiento_comparacion.png
+    bench_ordenamiento.csv   ->  ordenamiento_<escenario>.png, ordenamiento_comparacion.png y
+                                 ordenamiento_comparacion_log.png (escala logarítmica en ambos ejes)
     bench_abb.csv            ->  abb_vs_secuencial.png y altura_abb.png
     bench_carga_masiva.csv   ->  carga_masiva.png
     bench_indices.csv        ->  indices.png
@@ -31,11 +32,14 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 # Paleta categórica de referencia (orden fijo; el color sigue a la entidad, no al rango).
 AZUL, NARANJA, AQUA, AMARILLO = "#2a78d6", "#eb6834", "#1baf7a", "#eda100"
+MORADO, ROSA = "#7a5af5", "#d6457a"
 TINTA, TINTA_SECUNDARIA, REJILLA, SUPERFICIE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 COLOR_POR_ENTIDAD = {
     "QuickSort (mediana de 3, 3 vías)": AZUL,
     "MergeSort": NARANJA,
+    "HeapSort": MORADO,
+    "RadixSort LSD": ROSA,
     "InsertionSort (referencia)": AQUA,
     "ABB (construcción balanceada)": AZUL,
     "ABB (inserción en orden aleatorio)": NARANJA,
@@ -47,6 +51,8 @@ COLOR_POR_ENTIDAD = {
 TEORIA_POR_ENTIDAD = {
     "QuickSort (mediana de 3, 3 vías)": ("teorica_nlogn_ms", "n log n"),
     "MergeSort": ("teorica_nlogn_ms", "n log n"),
+    "HeapSort": ("teorica_nlogn_ms", "n log n"),
+    "RadixSort LSD": ("teorica_n_ms", "n"),
     "InsertionSort (referencia)": ("teorica_n2_ms", "n²"),
     "ABB (construcción balanceada)": ("teorica_logn_ms", "log n"),
     "ABB (inserción en orden aleatorio)": ("teorica_logn_ms", "log n"),
@@ -169,8 +175,28 @@ def graficar_ordenamiento(filas, salida):
         eje.set_ylabel("Tiempo (ms)")
         eje.ticklabel_format(axis="x", style="plain")
         eje.legend(loc="upper left", fontsize=8.5)
-    figura.suptitle("QuickSort (3 vías) vs. MergeSort", color=TINTA, fontsize=12)
+    figura.suptitle("Comparativa de ordenamientos (escala lineal)", color=TINTA, fontsize=12)
     guardar(figura, salida, "ordenamiento_comparacion.png")
+
+    # Comparativa logarítmica (log-log): todos los algoritmos, incluido InsertionSort. En log-log una
+    # curva n^k es una recta de pendiente k, así se distingue a simple vista n (Radix), n log n
+    # (Quick/Merge/Heap) y n² (Insertion) aunque sus tiempos difieran en órdenes de magnitud.
+    figura, ejes = plt.subplots(1, len(por_escenario), figsize=(4.8 * len(por_escenario), 4.0), squeeze=False)
+    for i, (escenario, filas_escenario) in enumerate(por_escenario.items()):
+        eje = ejes[0][i]
+        for j, (algoritmo, filas_algoritmo) in enumerate(series(filas_escenario).items()):
+            n = [f["n"] for f in filas_algoritmo]
+            tiempos = [max(f["promedio_ms"], 1e-4) for f in filas_algoritmo]
+            eje.plot(n, tiempos, color=color_de(algoritmo, j), linewidth=2, marker="o", markersize=5, label=algoritmo)
+        eje.set_xscale("log")
+        eje.set_yscale("log")
+        eje.set_title(escenario)
+        eje.set_xlabel("n (elementos, escala log)")
+        eje.set_ylabel("Tiempo (ms, escala log)")
+        eje.grid(True, which="both", alpha=0.6)
+        eje.legend(loc="upper left", fontsize=8)
+    figura.suptitle("Comparativa de ordenamientos · escala logarítmica", color=TINTA, fontsize=12)
+    guardar(figura, salida, "ordenamiento_comparacion_log.png")
 
 
 def graficar_abb(filas, salida):

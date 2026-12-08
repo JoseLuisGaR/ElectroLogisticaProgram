@@ -1,5 +1,6 @@
 // Ruta: src/Electro.Core/Servicios/ServicioDeshacer.cs · Responsable: B
 using System.Collections.Generic;
+using Electro.Core.Auditoria;
 using Electro.Core.Comun;
 using Electro.Core.Datos.Dao;
 using Electro.Core.Datos.Sincronizacion;
@@ -18,9 +19,11 @@ public sealed class ServicioDeshacer
     private readonly IRegistroVentasDao _ventas;
     private readonly EstadoMemoria _memoria;
     private readonly IReloj _reloj;
+    private readonly BitacoraAuditoria _auditoria;
 
-    public ServicioDeshacer(IRegistroVentasDao ventas, EstadoMemoria memoria, IReloj reloj)
+    public ServicioDeshacer(IRegistroVentasDao ventas, EstadoMemoria memoria, IReloj reloj, BitacoraAuditoria? auditoria = null)
     {
+        _auditoria = auditoria ?? new BitacoraAuditoria(Validar.NoNulo(reloj, "reloj"));
         _ventas = Validar.NoNulo(ventas, "ventas");
         _memoria = Validar.NoNulo(memoria, "memoria");
         _reloj = Validar.NoNulo(reloj, "reloj");
@@ -37,9 +40,12 @@ public sealed class ServicioDeshacer
             throw new EstructuraVaciaException("Pila de deshacer");
         }
         OperacionRegistrada tope = _memoria.Pila.VerTope();
-        ResultadoReversion resultado = _ventas.Revertir(tope, _reloj.Ahora);
-        _memoria.AplicarReversion(resultado);
-        return resultado;
+        return _auditoria.Auditar(CategoriaAuditoria.Deshacer, "Deshacer " + tope.Descripcion(), () =>
+        {
+            ResultadoReversion resultado = _ventas.Revertir(tope, _reloj.Ahora);
+            _memoria.AplicarReversion(resultado);
+            return resultado;
+        }, r => r.Descripcion);
     }
 
     /// <summary>Del tope (la más reciente) al fondo.</summary>

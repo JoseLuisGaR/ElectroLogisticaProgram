@@ -1,5 +1,6 @@
 // Ruta: src/Electro.Core/Servicios/ServicioVentas.cs · Responsable: C
 using System.Globalization;
+using Electro.Core.Auditoria;
 using Electro.Core.Comun;
 using Electro.Core.Datos.Dao;
 using Electro.Core.Datos.Sincronizacion;
@@ -21,9 +22,12 @@ public sealed class ServicioVentas
     private readonly IRedDao _red;
     private readonly EstadoMemoria _memoria;
     private readonly IReloj _reloj;
+    private readonly BitacoraAuditoria _auditoria;
 
-    public ServicioVentas(IRegistroVentasDao ventas, IPedidoDao pedidos, IClienteDao clientes, IRedDao red, EstadoMemoria memoria, IReloj reloj)
+    public ServicioVentas(IRegistroVentasDao ventas, IPedidoDao pedidos, IClienteDao clientes, IRedDao red, EstadoMemoria memoria, IReloj reloj,
+        BitacoraAuditoria? auditoria = null)
     {
+        _auditoria = auditoria ?? new BitacoraAuditoria(Validar.NoNulo(reloj, "reloj"));
         _ventas = Validar.NoNulo(ventas, "ventas");
         _pedidos = Validar.NoNulo(pedidos, "pedidos");
         _clientes = Validar.NoNulo(clientes, "clientes");
@@ -34,23 +38,32 @@ public sealed class ServicioVentas
 
     public ResultadoVenta RegistrarVenta(SolicitudVenta solicitud)
     {
-        ResultadoVenta resultado = _ventas.RegistrarVenta(solicitud, _reloj.Ahora);
-        _memoria.AplicarVenta(resultado);
-        return resultado;
+        return _auditoria.Auditar(CategoriaAuditoria.Ventas, "Registrar venta", () =>
+        {
+            ResultadoVenta resultado = _ventas.RegistrarVenta(solicitud, _reloj.Ahora);
+            _memoria.AplicarVenta(resultado);
+            return resultado;
+        }, r => $"Pedido {r.Pedido.Folio} · guía {r.Paquete.NumeroGuia}");
     }
 
     public ResultadoOperacion CancelarPedido(long idPedido, string motivo)
     {
-        ResultadoOperacion resultado = _ventas.CancelarPedido(idPedido, motivo, _reloj.Ahora);
-        _memoria.AplicarOperacion(resultado);
-        return resultado;
+        return _auditoria.Auditar(CategoriaAuditoria.Ventas, $"Cancelar pedido {idPedido}", () =>
+        {
+            ResultadoOperacion resultado = _ventas.CancelarPedido(idPedido, motivo, _reloj.Ahora);
+            _memoria.AplicarOperacion(resultado);
+            return resultado;
+        }, r => $"{r.EstadoAnterior} → {r.EstadoNuevo} · motivo: {motivo}");
     }
 
     public ResultadoOperacion DevolverPedido(long idPedido, string motivo)
     {
-        ResultadoOperacion resultado = _ventas.DevolverPedido(idPedido, motivo, _reloj.Ahora);
-        _memoria.AplicarOperacion(resultado);
-        return resultado;
+        return _auditoria.Auditar(CategoriaAuditoria.Ventas, $"Devolver pedido {idPedido}", () =>
+        {
+            ResultadoOperacion resultado = _ventas.DevolverPedido(idPedido, motivo, _reloj.Ahora);
+            _memoria.AplicarOperacion(resultado);
+            return resultado;
+        }, r => $"{r.EstadoAnterior} → {r.EstadoNuevo} · motivo: {motivo}");
     }
 
     public Pedido ObtenerPedido(long idPedido) =>

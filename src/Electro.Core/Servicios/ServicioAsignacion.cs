@@ -1,5 +1,6 @@
 // Ruta: src/Electro.Core/Servicios/ServicioAsignacion.cs · Responsable: A
 using Electro.Core.Asignacion;
+using Electro.Core.Auditoria;
 using Electro.Core.Comun;
 using Electro.Core.Datos.Dao;
 using Electro.Core.Datos.Sincronizacion;
@@ -21,9 +22,12 @@ public sealed class ServicioAsignacion
     private readonly IPedidoDao _pedidos;
     private readonly EstadoMemoria _memoria;
     private readonly IReloj _reloj;
+    private readonly BitacoraAuditoria _auditoria;
 
-    public ServicioAsignacion(IFlotaDao flota, IEnvioDao envios, IPedidoDao pedidos, EstadoMemoria memoria, IReloj reloj)
+    public ServicioAsignacion(IFlotaDao flota, IEnvioDao envios, IPedidoDao pedidos, EstadoMemoria memoria, IReloj reloj,
+        BitacoraAuditoria? auditoria = null)
     {
+        _auditoria = auditoria ?? new BitacoraAuditoria(Validar.NoNulo(reloj, "reloj"));
         _flota = Validar.NoNulo(flota, "flota");
         _envios = Validar.NoNulo(envios, "envios");
         _pedidos = Validar.NoNulo(pedidos, "pedidos");
@@ -31,7 +35,16 @@ public sealed class ServicioAsignacion
         _reloj = Validar.NoNulo(reloj, "reloj");
     }
 
-    public ResultadoAsignacion AsignarSiguienteLote(int maximoPedidos = 50)
+    /// <summary>
+    /// Asigna el siguiente lote de hasta <paramref name="maximoPedidos"/> pedidos (tamaño de lote).
+    /// Los paquetes que no caben por volumen o por peso en ningún vehículo del almacén quedan en
+    /// <see cref="ResultadoAsignacion.NoAsignados"/> y permanecen en la cola para el siguiente lote.
+    /// </summary>
+    public ResultadoAsignacion AsignarSiguienteLote(int maximoPedidos = 50) =>
+        _auditoria.Auditar(CategoriaAuditoria.Asignacion, $"Asignar lote (máx. {maximoPedidos})", () => AsignarLote(maximoPedidos),
+            r => $"{r.CantidadAsignados} asignado(s) en {r.VehiculosUsados} vehículo(s); {r.CantidadNoAsignados} sin lugar (siguen en cola)");
+
+    private ResultadoAsignacion AsignarLote(int maximoPedidos)
     {
         Validar.Positivo(maximoPedidos, "maximoPedidos");
         ResumenPedido[] porPrioridad = _memoria.Cola.EnOrdenDePrioridad();

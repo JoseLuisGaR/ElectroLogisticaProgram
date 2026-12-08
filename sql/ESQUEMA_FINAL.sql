@@ -30,7 +30,10 @@ CREATE TABLE almacenes (
     tipo        TEXT    NOT NULL
         CONSTRAINT ck_almacenes_tipo CHECK (tipo IN ('CENTRAL', 'SUCURSAL')),
     id_nodo     INTEGER NOT NULL UNIQUE
-        CONSTRAINT fk_almacenes_nodos_red REFERENCES nodos_red (id_nodo) ON DELETE RESTRICT
+        CONSTRAINT fk_almacenes_nodos_red REFERENCES nodos_red (id_nodo) ON DELETE RESTRICT,
+    -- Volumen máximo almacenable (m³). La ocupación es SUM(stock × volumen_m3) del inventario.
+    capacidad_m3 REAL   NOT NULL DEFAULT 1000
+        CONSTRAINT ck_almacenes_capacidad CHECK (capacidad_m3 > 0)
 ) STRICT;
 
 -- ───────────────────────────── Catálogo e inventario ─────────────────────

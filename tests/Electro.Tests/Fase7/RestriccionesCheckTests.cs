@@ -16,6 +16,7 @@ public class RestriccionesCheckTests
     [InlineData("ck_nodos_red_tipo", "UPDATE nodos_red SET tipo = 'BODEGA' WHERE id_nodo = 1")]
     [InlineData("ck_nodos_red_cp", "UPDATE nodos_red SET codigo_postal = '25A00' WHERE id_nodo = 1")]
     [InlineData("ck_almacenes_tipo", "UPDATE almacenes SET tipo = 'TIENDA' WHERE id_almacen = 1")]
+    [InlineData("ck_almacenes_capacidad", "UPDATE almacenes SET capacidad_m3 = 0 WHERE id_almacen = 1")]
     [InlineData("ck_electrodomesticos_sku", "UPDATE electrodomesticos SET sku = 'ref-nor-001' WHERE id_electrodomestico = 1")]
     [InlineData("ck_electrodomesticos_peso", "UPDATE electrodomesticos SET peso_kg = 0 WHERE id_electrodomestico = 1")]
     [InlineData("ck_electrodomesticos_volumen", "UPDATE electrodomesticos SET volumen_m3 = -1 WHERE id_electrodomestico = 1")]

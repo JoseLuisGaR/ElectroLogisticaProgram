@@ -43,6 +43,7 @@ erDiagram
         TEXT nombre
         TEXT tipo "CK CENTRAL|SUCURSAL"
         INTEGER id_nodo FK "UK"
+        REAL capacidad_m3 "CK > 0"
     }
     electrodomesticos {
         INTEGER id_electrodomestico PK

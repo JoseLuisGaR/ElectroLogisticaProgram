@@ -31,6 +31,16 @@ public sealed class HistorialEstadoPedido
     public string Motivo { get; init; } = "";
 }
 
+/// <summary>Ocupación de un almacén: volumen (m³) y piezas en inventario.</summary>
+public sealed class RegistroOcupacion
+{
+    public long IdAlmacen { get; init; }
+
+    public double VolumenOcupadoM3 { get; init; }
+
+    public long Piezas { get; init; }
+}
+
 /// <summary>Fila de tramos.</summary>
 public sealed class RegistroTramo
 {

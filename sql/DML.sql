@@ -22,10 +22,12 @@ INSERT INTO nodos_red (id_nodo, codigo, nombre, tipo, codigo_postal) VALUES
  (13, 'DOM-08',  'Domicilio Sector Nororiente',      'DOMICILIO',       '25720'),
  (14, 'DOM-09',  'Domicilio Periférico (aislado)',   'DOMICILIO',       '25798');
 
-INSERT INTO almacenes (id_almacen, codigo, nombre, tipo, id_nodo) VALUES
- (1, 'ALM-NTE', 'Almacén Central Norte', 'CENTRAL',  1),
- (2, 'ALM-SUR', 'Almacén Central Sur',   'CENTRAL',  2),
- (3, 'SUC-CEN', 'Sucursal Centro',       'SUCURSAL', 3);
+-- Capacidad en m³: con el inventario inicial quedan al ~75 %, ~78 % y ~57 % de ocupación,
+-- de modo que un reabastecimiento grande demuestra el rechazo por capacidad.
+INSERT INTO almacenes (id_almacen, codigo, nombre, tipo, id_nodo, capacidad_m3) VALUES
+ (1, 'ALM-NTE', 'Almacén Central Norte', 'CENTRAL',  1, 120.0),
+ (2, 'ALM-SUR', 'Almacén Central Sur',   'CENTRAL',  2, 120.0),
+ (3, 'SUC-CEN', 'Sucursal Centro',       'SUCURSAL', 3,  20.0);
 
 -- 42 tramos dirigidos (costo = minutos estimados). Algunos costos de ida y vuelta difieren
 -- por el sentido del tráfico. El tramo 41 (ACO-PON → DOM-09) está CERRADO, por lo que DOM-09

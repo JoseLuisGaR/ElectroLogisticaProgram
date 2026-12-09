@@ -140,6 +140,9 @@ public sealed class ServicioRutas
     /// <summary>Matriz de adyacencia actual de la red (vista densa de la lista de adyacencia).</summary>
     public MatrizAdyacencia Matriz() => _memoria.Grafo.AMatriz();
 
+    /// <summary>Red actual como grafo ponderado no dirigido (cada par de tramos A ⇄ B es una arista en km).</summary>
+    public GrafoNoDirigido RedNoDirigida() => GrafoNoDirigido.Desde(_memoria.Grafo);
+
     /// <summary>
     /// Edita la celda [origen, destino] de la matriz de adyacencia. <paramref name="nuevoCosto"/> null
     /// (o ≤ 0) significa «sin conexión»: cierra el tramo si existe. Un costo en una celda vacía conecta

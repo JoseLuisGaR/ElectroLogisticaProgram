@@ -10,9 +10,9 @@ using Electro.Core.Ordenamiento;
 namespace Electro.Core.Rendimiento;
 
 /// <summary>
-/// Banco de pruebas de ordenamiento (Fase 6, A): QuickSort de 3 vías (B), MergeSort (C) e
-/// InsertionSort de referencia (solo n ≤ 10,000), con datos aleatorios y ya ordenados de
-/// 10,000, 50,000 y 100,000 pedidos.
+/// Banco de pruebas de ordenamiento (Fase 6, A): QuickSort de 3 vías (B), MergeSort (C), HeapSort,
+/// RadixSort LSD e InsertionSort de referencia (solo n ≤ 10,000), con datos aleatorios y ya
+/// ordenados de 10,000, 50,000 y 100,000 pedidos (o los tamaños de la configuración).
 /// </summary>
 /// <remarks>
 /// Protocolo: misma semilla para todos los algoritmos; antes de cada corrida se copia el arreglo
@@ -32,12 +32,7 @@ public sealed class BancoBenchmarks
     public ArregloDinamico<MedicionBenchmark> EjecutarOrdenamientos(CriterioOrden criterio)
     {
         IComparador<ResumenPedido> comparador = FabricaComparadores.Crear(criterio);
-        IOrdenador<ResumenPedido>[] ordenadores =
-        {
-            new QuickSort3Vias<ResumenPedido>(),
-            new MergeSort<ResumenPedido>(),
-            new InsertionSort<ResumenPedido>()
-        };
+        IOrdenador<ResumenPedido>[] ordenadores = ComplejidadOrdenamiento.Ordenadores(criterio);
         ArregloDinamico<MedicionBenchmark> mediciones = new ArregloDinamico<MedicionBenchmark>();
         foreach (int n in _configuracion.Tamanos)
         {

@@ -81,7 +81,7 @@ dotnet build ElectroLogistica.sln
 dotnet test ElectroLogistica.sln
 ```
 
-La suite tiene 353 casos: unitarias por fase, de datos, de integración, de recuperación, de arquitectura y de memoria. El plan de pruebas está en `docs/reporte/15_plan_pruebas_resultados.md`.
+La suite tiene 437 casos: unitarias por fase, de datos, de integración, de recuperación, de arquitectura y de memoria. El plan de pruebas está en `docs/reporte/15_plan_pruebas_resultados.md`.
 
 > **Ruta corta.** Clone el repositorio en una carpeta de ruta corta (por ejemplo `C:\Proyectos\ElectroLogistica`). Los binarios nativos de SQLite crean rutas profundas dentro de `bin\` y Windows limita las rutas a 260 caracteres.
 >
@@ -100,12 +100,17 @@ O, en Visual Studio, establezca `Electro.App` como proyecto de inicio y pulse F5
 - **Ventas:** carrito, venta, cancelación, devolución e historial de estados.
 - **Despacho:** cola por prioridad, lote con First-Fit Decreasing, carga de vehículos, reasignación, entregas y pila de deshacer.
 - **Inventario:** búsqueda por SKU y guía en el ABB, filtros SQL por precio, marca y categoría, recorridos del ABB, alta, cambio de precio y baja.
-- **Rutas:** camino mínimo con traza de Dijkstra, hoja de ruta por vehículo, y cerrar o abrir tramos o cambiar su costo, con la ruta recalculada.
+- **Rutas:** camino mínimo con traza de Dijkstra, hoja de ruta por vehículo, cerrar o abrir tramos, cambiar su costo, **conectar un tramo nuevo** y editar la red en la **matriz de adyacencia**, con las rutas recalculadas.
+- **Capacidades:** ocupación de cada almacén (m³) y de cada camión (m³ y kg), entrada de mercancía validada contra el espacio libre y la política aplicada cuando algo ya no cabe.
+- **Ordenamiento:** comparativa de QuickSort, MergeSort, HeapSort, RadixSort e InsertionSort con tabla de complejidad y gráfica en escala logarítmica.
+- **Auditoría:** pila de eventos (éxitos y rechazos) del más reciente al más antiguo.
 - **Estado:** filas por tabla.
+
+Todas las tablas muestran el texto a la izquierda y los números a la derecha con decimales fijos (dinero con 2, peso con 1, volumen con 3), como en una hoja de cálculo.
 
 El **asistente** (botón 💬 de la cabecera, F1 o Ctrl+K) es un panel lateral que explica cómo usar la aplicación y responde consultas rápidas con datos en vivo, como «¿cómo va el pedido 3?», «¿cuál es la ruta de CLM-201?», «¿cuánto tarda de ALM-NTE a DOM-05?» o «¿qué hay que reabastecer?». Es de solo lectura y funciona sin internet; los detalles están en [docs/asistente/Guia_Asistente.md](docs/asistente/Guia_Asistente.md).
 
-Atajos: Ctrl+1…5 cambia de sección, F5 actualiza y la letra subrayada de cada botón se activa con Alt. Las confirmaciones y los errores aparecen en una franja de color bajo la cabecera. Las reglas de diseño aplicadas (heurísticas de Nielsen, guía de Windows y contraste WCAG 2.2 AA) y las capturas de antes y después están en [docs/diseno/Guia_Diseno_UI.md](docs/diseno/Guia_Diseno_UI.md).
+Atajos: Ctrl+1…8 cambia de sección, F5 actualiza y la letra subrayada de cada botón se activa con Alt. Las confirmaciones y los errores aparecen en una franja de color bajo la cabecera. Las reglas de diseño aplicadas (heurísticas de Nielsen, guía de Windows y contraste WCAG 2.2 AA) y las capturas de antes y después están en [docs/diseno/Guia_Diseno_UI.md](docs/diseno/Guia_Diseno_UI.md).
 
 ### Consola de escenarios y benchmarks
 
@@ -130,7 +135,8 @@ dotnet run --project src/Electro.Consola -- --ayuda
 | `--ruteo-dinamico` | Cerrar un tramo, cambiar un costo y reabrir un tramo (el mismo escenario de la ventana) |
 | `--aleatorios [n] [semilla]` | Ventas aleatorias por el buffer y ordenamiento por cada criterio |
 | `--bench-abb [rapido]` | ABB vs. búsqueda secuencial (10,000 / 50,000 / 100,000) |
-| `--bench-orden [rapido]` | QuickSort 3 vías vs. MergeSort (+ inserción ≤ 10,000) |
+| `--bench-orden [rapido]` | QuickSort 3 vías, MergeSort, HeapSort y RadixSort LSD (+ inserción ≤ 10,000) |
+| `--red-capacidades` | Matriz de adyacencia, conectar un tramo, rechazo por capacidad de almacén y pila de auditoría |
 | `--bench-sqlite [rapido]` | Carga fila por fila vs. por lote, y efecto de los índices |
 | `--respaldo [destino]` | Respaldo con la API de backup y verificación de integridad |
 | `--bd ruta.db` | Opción global: usar otra base |
@@ -185,6 +191,7 @@ sql/                   DDL, DML y esquema final
 datos/electro.db       base SQLite entregable
 scripts/graficas.py    gráficas de los benchmarks
 docs/                  contrato, diagramas, esquema, reporte, guion del video
+docs/fases/            desglose de fases por rúbrica y uso de las estructuras
 resultados/            CSV, trazas y gráficas generadas
 ```
 

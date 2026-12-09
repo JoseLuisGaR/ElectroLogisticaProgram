@@ -33,7 +33,8 @@ Las pruebas siguen los niveles de Sommerville (2016) y la regla 6 de la guía: *
 | 5 · Red y ruteo | GrafoLogistico, Dijkstra, ReconstructorCamino, VecinoMasCercano, RuteadorDinamico, RutaDao | 41 | Dijkstra con inserción perezosa, grafo no conexo, rejilla de 3,600 nodos, criterio exacto de rutas afectadas, persistencia de rutas, traza del DML |
 | 6 · Ordenamiento y rendimiento | Comparadores, QuickSort3Vias, MergeSort, InsertionSort, EstadisticaCsv, BenchmarkSqlite | 36 | 100,000 elementos ordenados, invertidos y con 5 claves; profundidad ≤ log₂ n; estabilidad de MergeSort; CSV con curvas escaladas |
 | 7 · Integración y cierre | CasosLimite, IntegracionFlujoCompleto, Arquitectura, Memoria, CargaMemoria, IntegridadReferencial, RestriccionesCheck, RecuperacionTransaccion, Respaldo | 89 | 35 CHECK con nombre, 18 casos de llaves foráneas, recuperación tras matar el proceso, respaldo y restauración, ciclo de vida completo, casos límite de la guía |
-| **Total** | 39 archivos (+ 3 de infraestructura y datos de prueba) | **353** | |
+| 8 · Revisión y correcciones | RedModificable, CapacidadAlmacen, OrdenamientosEficientes, BitacoraAuditoria (+ 1 CHECK nuevo en RestriccionesCheck) | 22 | Conectar tramos y editar la matriz de adyacencia, capacidad de almacenes con rechazo y desborde, HeapSort y RadixSort en los 4 criterios, pila de auditoría |
+| **Total** | 43 archivos (+ 3 de infraestructura y datos de prueba) | **437** | Incluye además las pruebas del asistente |
 
 ### Casos límite exigidos por la guía
 
@@ -53,14 +54,14 @@ Las pruebas siguen los niveles de Sommerville (2016) y la regla 6 de la guía: *
 
 ### Resultados
 
-Ejecución de referencia: 26 de noviembre de 2026, Windows 11, .NET SDK 10.0.401, configuración Debug, con `dotnet test ElectroLogistica.sln`.
+Ejecución de referencia: 8 de diciembre de 2026 (tras la Fase 8), Windows 11, .NET SDK 10.0.401, configuración Debug, con `dotnet test ElectroLogistica.sln`.
 
 **Tabla 33**  
 *Resultado de la suite*
 
 | Total | Correctas | Con error | Omitidas | Duración |
 |---:|---:|---:|---:|---:|
-| 353 | 353 | 0 | 0 | ≈ 21 s |
+| 437 | 437 | 0 | 0 | ≈ 22 s |
 
 **Figura 5**  
 *Explorador de pruebas de Visual Studio con la suite completa*

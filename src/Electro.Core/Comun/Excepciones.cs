@@ -78,3 +78,25 @@ public sealed class PersistenciaException : ElectroException
 {
     public PersistenciaException(string mensaje, Exception interna) : base(mensaje, interna) { }
 }
+
+/// <summary>El almacén no tiene volumen libre para recibir la mercancía.</summary>
+public sealed class CapacidadAlmacenExcedidaException : ElectroException
+{
+    public CapacidadAlmacenExcedidaException(string almacen, double requeridoM3, double libreM3, int piezasQueCaben, string sugerencia)
+        : base(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "El almacén {0} no tiene espacio: se requieren {1:F3} m³ y quedan {2:F3} m³ libres (caben {3} pieza(s)). {4}",
+            almacen, requeridoM3, libreM3, piezasQueCaben, sugerencia).TrimEnd())
+    {
+        Almacen = almacen;
+        RequeridoM3 = requeridoM3;
+        LibreM3 = libreM3;
+        PiezasQueCaben = piezasQueCaben;
+        Sugerencia = sugerencia;
+    }
+
+    public string Almacen { get; }
+    public double RequeridoM3 { get; }
+    public double LibreM3 { get; }
+    public int PiezasQueCaben { get; }
+    public string Sugerencia { get; }
+}

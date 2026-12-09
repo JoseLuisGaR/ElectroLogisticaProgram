@@ -42,6 +42,7 @@
 | nombre | TEXT | |
 | tipo | TEXT CK | CENTRAL o SUCURSAL |
 | id_nodo | INTEGER FK UK | Nodo de la red donde está (origen de las rutas) |
+| capacidad_m3 | REAL CK | Volumen máximo almacenable (> 0, por omisión 1000). Ocupación = Σ stock × volumen_m3 (Fase 8) |
 
 ### electrodomesticos: catálogo
 

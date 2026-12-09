@@ -181,6 +181,15 @@ public interface IRedDao
     void ActualizarCosto(SqliteConnection c, SqliteTransaction t, long idTramo, double nuevoCosto, DateTime fecha);
 
     void CambiarHabilitado(SqliteConnection c, SqliteTransaction t, long idTramo, bool habilitado, DateTime fecha);
+
+    /// <summary>Conecta dos nodos con un tramo nuevo y abierto; devuelve su id.</summary>
+    long InsertarTramo(SqliteConnection c, SqliteTransaction t, long idNodoOrigen, long idNodoDestino, double distanciaKm, double costo, DateTime fecha);
+
+    /// <summary>Ocupación (m³ y piezas) de cada almacén.</summary>
+    ArregloDinamico<RegistroOcupacion> ObtenerOcupacion();
+
+    /// <summary>Volumen ocupado de un almacén dentro de la transacción indicada.</summary>
+    double VolumenOcupado(SqliteConnection c, SqliteTransaction t, long idAlmacen);
 }
 
 /// <summary>Rutas planificadas y sus paradas (tabla ruta_paradas).</summary>

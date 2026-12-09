@@ -129,14 +129,14 @@ public sealed class PestanaVentas : UserControl, IPestanaModulo
         DataTable tabla = new DataTable();
         tabla.Columns.Add("Id", typeof(long));
         tabla.Columns.Add("Folio", typeof(string));
-        tabla.Columns.Add("Total", typeof(string));
+        tabla.Columns.Add("Total", typeof(decimal));
         tabla.Columns.Add("Urgencia", typeof(int));
         tabla.Columns.Add("Entrega", typeof(string));
         tabla.Columns.Add("CP", typeof(string));
         tabla.Columns.Add("Fecha", typeof(string));
         foreach (ResumenPedido p in _sistema.Ventas.Pedidos(estado))
         {
-            tabla.Rows.Add(p.IdPedido, p.Folio, p.Total.ToString("C2", Mx), p.Urgencia,
+            tabla.Rows.Add(p.IdPedido, p.Folio, p.Total, p.Urgencia,
                 p.TipoEntrega.ToString(), p.CodigoPostal, p.FechaCreacion.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture));
         }
         _pedidos.DataSource = tabla;

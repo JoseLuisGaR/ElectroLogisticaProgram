@@ -87,6 +87,32 @@ public static class InicializadorBaseDatos
         return (long)comando.ExecuteScalar()! == 1;
     }
 
+    /// <summary>
+    /// Migración incremental de bases creadas con una versión anterior del esquema: agrega
+    /// almacenes.capacidad_m3 (con su CHECK) si falta y fija las capacidades de los almacenes del DML.
+    /// Es idempotente y corre en una transacción. Devuelve true si cambió algo.
+    /// </summary>
+    public static bool Migrar(IFabricaConexiones fabrica)
+    {
+        Validar.NoNulo(fabrica, "fabrica");
+        return new EjecutorTransaccional(fabrica).Ejecutar((conexion, transaccion) =>
+        {
+            using SqliteCommand existe = conexion.CreateCommand();
+            existe.Transaction = transaccion;
+            existe.CommandText = "SELECT COUNT(*) FROM pragma_table_info('almacenes') WHERE name = 'capacidad_m3';";
+            if ((long)existe.ExecuteScalar()! == 1)
+            {
+                return false;
+            }
+            EjecutarScript(conexion, transaccion,
+                "ALTER TABLE almacenes ADD COLUMN capacidad_m3 REAL NOT NULL DEFAULT 1000 " +
+                "CONSTRAINT ck_almacenes_capacidad CHECK (capacidad_m3 > 0);" +
+                "UPDATE almacenes SET capacidad_m3 = 120.0 WHERE codigo IN ('ALM-NTE', 'ALM-SUR');" +
+                "UPDATE almacenes SET capacidad_m3 = 20.0 WHERE codigo = 'SUC-CEN';");
+            return true;
+        });
+    }
+
     public static string LeerScript(string nombreArchivo)
     {
         Validar.TextoNoVacio(nombreArchivo, "nombreArchivo");

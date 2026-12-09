@@ -356,12 +356,12 @@ public sealed class PestanaInventario : UserControl, IPestanaModulo
         tabla.Columns.Add("Nombre", typeof(string));
         tabla.Columns.Add("Marca", typeof(string));
         tabla.Columns.Add("Categoría", typeof(string));
-        tabla.Columns.Add("Precio", typeof(string));
+        tabla.Columns.Add("Precio", typeof(decimal));
         tabla.Columns.Add("Peso kg", typeof(double));
         tabla.Columns.Add("Volumen m³", typeof(double));
         foreach (Electrodomestico e in productos)
         {
-            tabla.Rows.Add(e.Sku, e.Nombre, e.Marca, e.Categoria, e.Precio.ToString("C2", Mx), e.PesoKg, e.VolumenM3);
+            tabla.Rows.Add(e.Sku, e.Nombre, e.Marca, e.Categoria, e.Precio, e.PesoKg, e.VolumenM3);
         }
         _tabla.DataSource = tabla;
         return tabla.Rows.Count;

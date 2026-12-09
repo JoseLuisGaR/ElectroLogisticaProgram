@@ -15,8 +15,8 @@ public class EstadisticaCsvTests
     {
         ArregloDinamico<MedicionBenchmark> mediciones = new BancoBenchmarks(ConfiguracionBenchmark.Rapida()).EjecutarOrdenamientos(CriterioOrden.Urgencia);
 
-        // 2 tamaños × 2 escenarios × 3 algoritmos (todos ≤ 10,000).
-        Assert.Equal(12, mediciones.Cantidad);
+        // 2 tamaños × 2 escenarios × 5 algoritmos (Quick, Merge, Heap, Radix e Insertion; todos ≤ 10,000).
+        Assert.Equal(20, mediciones.Cantidad);
         int insercion = 0;
         foreach (MedicionBenchmark m in mediciones)
         {
@@ -34,7 +34,7 @@ public class EstadisticaCsvTests
 
         ArregloDinamico<MedicionBenchmark> mediciones = new BancoBenchmarks(configuracion).EjecutarOrdenamientos(CriterioOrden.Precio);
 
-        Assert.Equal(4, mediciones.Cantidad);   // QuickSort y MergeSort × 2 escenarios
+        Assert.Equal(8, mediciones.Cantidad);   // QuickSort, MergeSort, HeapSort y RadixSort × 2 escenarios
         foreach (MedicionBenchmark m in mediciones)
         {
             Assert.DoesNotContain("Insertion", m.Algoritmo, StringComparison.Ordinal);

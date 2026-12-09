@@ -15,7 +15,8 @@ namespace Electro.App.Pestanas;
 
 /// <summary>
 /// Rutas: camino mínimo con traza de Dijkstra, planificación de la ruta de un vehículo con su hoja
-/// de ruta y ruteo dinámico (cerrar o abrir un tramo, cambiar su costo y ver la ruta nueva).
+/// de ruta y ruteo dinámico (cerrar o abrir un tramo, cambiar su costo, conectar dos nodos con un
+/// tramo nuevo y editar la red completa como matriz de adyacencia).
 /// </summary>
 public sealed class PestanaRutas : UserControl, IPestanaModulo
 {
@@ -25,6 +26,7 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
     private readonly ComboBox _destino = Combo(220);
     private readonly ComboBox _vehiculo = Combo(230);
     private readonly NumericUpDown _costo = new NumericUpDown { Minimum = 1, Maximum = 1000, DecimalPlaces = 1, Width = 80, Value = 10, TextAlign = HorizontalAlignment.Right };
+    private readonly NumericUpDown _km = new NumericUpDown { Minimum = 0.1m, Maximum = 500, DecimalPlaces = 2, Width = 80, Value = 5, TextAlign = HorizontalAlignment.Right };
     private readonly TextBox _salida = Tema.Salida();
     private readonly Button _cerrar;
     private readonly Button _abrir;
@@ -41,6 +43,10 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
         _abrir = Tema.Boton("&Abrir tramo", EstiloBoton.Secundario, () => CambiarTramo(t => _sistema!.Rutas.AbrirTramo(t)),
             "Reabre el tramo seleccionado y recalcula las rutas que mejoran con él.");
         Button costo = Tema.Boton("Cambiar c&osto", EstiloBoton.Secundario, () => CambiarTramo(t => _sistema!.Rutas.CambiarCostoTramo(t, (double)_costo.Value)));
+        Button conectar = Tema.Boton("Co&nectar tramo", EstiloBoton.Primario, Conectar,
+            "Crea un tramo nuevo Origen → Destino (los de «Consultas») con los km y el costo indicados y recalcula las rutas que mejoran.");
+        Button matriz = Tema.Boton("&Matriz de adyacencia…", EstiloBoton.Secundario, AbrirMatriz,
+            "Muestra la red como matriz V × V y permite editar cada celda: costo = conectar/cambiar, vacío = cerrar.");
         _tramos.CellFormatting += ResaltarCerrados;
         _tramos.SelectionChanged += (_, _) => ActualizarBotonesTramo();
 
@@ -49,7 +55,8 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
             Tema.Separador(), Tema.Etiqueta("Vehículo", enLinea: true), _vehiculo, planificar));
 
         Tarjeta tramos = new Tarjeta("Tramos de la red", "Seleccione un tramo para cerrarlo, abrirlo o cambiar su costo.")
-            .Con(_tramos, Tema.Fila(_cerrar, _abrir), Tema.Fila(Tema.Etiqueta("Costo (min)", enLinea: true), _costo, costo));
+            .Con(_tramos, Tema.Fila(_cerrar, _abrir, matriz), Tema.Fila(Tema.Etiqueta("Costo (min)", enLinea: true), _costo, costo),
+                Tema.Fila(Tema.Etiqueta("Km", enLinea: true), _km, conectar));
         Tarjeta traza = new Tarjeta("Traza de Dijkstra", "Cada fila es un nodo extraído del montículo y las distancias que mejoró.").Con(_traza);
         traza.Margin = new Padding(0);
         Tarjeta salida = new Tarjeta("Resultado", "Camino mínimo, hoja de ruta o rutas recalculadas.").Con(_salida);
@@ -173,7 +180,7 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
             traza.Columns.Add("Relajaciones", typeof(string));
             foreach (PasoTrazaDijkstra paso in r.Traza!)
             {
-                traza.Rows.Add(paso.Iteracion, paso.CodigoNodo, paso.DistanciaExtraida.ToString("0.##", CultureInfo.InvariantCulture),
+                traza.Rows.Add(paso.Iteracion, paso.CodigoNodo, paso.DistanciaExtraida.ToString("F2", CultureInfo.InvariantCulture),
                     paso.Obsoleta ? "obsoleta" : "definitivo", paso.Relajaciones);
             }
             _traza.DataSource = traza;
@@ -222,6 +229,149 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
         });
     }
 
+    /// <summary>Conecta Origen → Destino (de la tarjeta Consultas) con un tramo nuevo.</summary>
+    private void Conectar()
+    {
+        if (_origen.SelectedItem is not NodoDistribucion origen || _destino.SelectedItem is not NodoDistribucion destino)
+        {
+            Avisos.Error("Seleccione el origen y el destino en «Consultas».");
+            return;
+        }
+        Ejecutar(() => MostrarRecalculo(_sistema!.Rutas.ConectarTramo(origen.Id, destino.Id, (double)_km.Value, (double)_costo.Value)));
+    }
+
+    /// <summary>
+    /// Editor de la matriz de adyacencia: filas = origen, columnas = destino, celda = costo en minutos.
+    /// Vacía = sin tramo; en rojo = tramo cerrado; la diagonal no se edita. Cada edición se aplica en
+    /// SQLite y en el grafo, y recalcula las rutas afectadas.
+    /// </summary>
+    private void AbrirMatriz()
+    {
+        if (_sistema == null)
+        {
+            return;
+        }
+        DataGridView rejilla = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            AllowUserToResizeRows = false,
+            RowHeadersWidth = 96,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
+            SelectionMode = DataGridViewSelectionMode.CellSelect,
+            BackgroundColor = Tema.Superficie,
+            BorderStyle = BorderStyle.None,
+            Font = Tema.Cuerpo
+        };
+        Label estado = new Label { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(8), Font = Tema.Cuerpo };
+        bool cargando = false;
+        MatrizAdyacencia matriz = _sistema.Rutas.Matriz();
+
+        void Cargar()
+        {
+            cargando = true;
+            matriz = _sistema!.Rutas.Matriz();
+            rejilla.Columns.Clear();
+            for (int j = 0; j < matriz.Tamano; j++)
+            {
+                int c = rejilla.Columns.Add("c" + j.ToString(CultureInfo.InvariantCulture), matriz.Codigo(j));
+                rejilla.Columns[c].Width = 72;
+                rejilla.Columns[c].SortMode = DataGridViewColumnSortMode.NotSortable;
+                rejilla.Columns[c].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                rejilla.Columns[c].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
+            for (int i = 0; i < matriz.Tamano; i++)
+            {
+                int f = rejilla.Rows.Add();
+                rejilla.Rows[f].HeaderCell.Value = matriz.Codigo(i);
+                for (int j = 0; j < matriz.Tamano; j++)
+                {
+                    DataGridViewCell celda = rejilla.Rows[f].Cells[j];
+                    if (i == j)
+                    {
+                        celda.Value = "—";
+                        celda.ReadOnly = true;
+                        celda.Style.BackColor = Color.FromArgb(234, 238, 243);
+                    }
+                    else if (matriz.ExisteTramo(i, j))
+                    {
+                        celda.Value = matriz.Costo(i, j).ToString("F1", CultureInfo.InvariantCulture);
+                        celda.ToolTipText = $"T{matriz.IdTramo(i, j)} · {(matriz.EstaAbierto(i, j) ? "abierto" : "cerrado")}";
+                        if (!matriz.EstaAbierto(i, j))
+                        {
+                            celda.Style.ForeColor = Tema.Peligro;
+                            celda.Style.Font = Tema.CuerpoFuerte;
+                        }
+                    }
+                    else
+                    {
+                        celda.Value = "";
+                    }
+                }
+            }
+            estado.Text = string.Format(CultureInfo.InvariantCulture,
+                "{0} nodos · {1} tramos · densidad {2:P1}. Escriba un costo (min) para conectar o cambiar un tramo; borre la celda para cerrarlo. En rojo: cerrados.",
+                matriz.Tamano, matriz.CantidadTramos, matriz.Densidad);
+            cargando = false;
+        }
+
+        rejilla.CellEndEdit += (_, e) =>
+        {
+            if (cargando || e.RowIndex < 0 || e.ColumnIndex < 0 || e.RowIndex == e.ColumnIndex)
+            {
+                return;
+            }
+            string texto = Convert.ToString(rejilla.Rows[e.RowIndex].Cells[e.ColumnIndex].Value, CultureInfo.InvariantCulture)?.Trim() ?? "";
+            double? costo = null;
+            if (texto.Length > 0)
+            {
+                if (!double.TryParse(texto.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double valor) || valor < 0)
+                {
+                    Avisos.Error("Escriba un costo numérico en minutos, o deje la celda vacía para cerrar el tramo.");
+                    rejilla.BeginInvoke(Cargar);
+                    return;
+                }
+                costo = valor;
+            }
+            long idOrigen = matriz.IdNodo(e.RowIndex);
+            long idDestino = matriz.IdNodo(e.ColumnIndex);
+            try
+            {
+                ResultadoRecalculo[] cambios = _sistema!.Rutas.ModificarCeldaMatriz(idOrigen, idDestino, costo);
+                foreach (ResultadoRecalculo cambio in cambios)
+                {
+                    MostrarRecalculo(cambio);
+                }
+                if (cambios.Length == 0)
+                {
+                    Avisos.Info($"Celda {matriz.Codigo(e.RowIndex)} → {matriz.Codigo(e.ColumnIndex)} sin cambios.");
+                }
+            }
+            catch (ElectroException ex)
+            {
+                Avisos.Error(ex.Message);
+            }
+            rejilla.BeginInvoke(Cargar);
+        };
+
+        using Form ventana = new Form
+        {
+            Text = "Matriz de adyacencia de la red (costo en minutos · fila = origen, columna = destino)",
+            StartPosition = FormStartPosition.CenterParent,
+            Size = new Size(1100, 720),
+            MinimizeBox = false,
+            ShowIcon = false,
+            ShowInTaskbar = false,
+            BackColor = Tema.Superficie
+        };
+        ventana.Controls.Add(rejilla);
+        ventana.Controls.Add(estado);
+        Cargar();
+        ventana.ShowDialog(FindForm());
+        Refrescar();
+    }
+
     private void CambiarTramo(Func<long, ResultadoRecalculo> accion)
     {
         if (_tramos.CurrentRow == null)
@@ -230,9 +380,12 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
             return;
         }
         long idTramo = Convert.ToInt64(_tramos.CurrentRow.Cells["Id"].Value, CultureInfo.InvariantCulture);
-        Ejecutar(() =>
+        Ejecutar(() => MostrarRecalculo(accion(idTramo)));
+    }
+
+    private void MostrarRecalculo(ResultadoRecalculo r)
+    {
         {
-            ResultadoRecalculo r = accion(idTramo);
             StringBuilder texto = new StringBuilder();
             texto.AppendLine(string.Format(CultureInfo.InvariantCulture, "TRAMO {0}: {1} (costo {2:0.##} → {3:0.##})", r.IdTramo, r.Tipo, r.CostoAnterior, r.CostoNuevo));
             texto.AppendLine(new string('─', 48));
@@ -247,7 +400,7 @@ public sealed class PestanaRutas : UserControl, IPestanaModulo
             _salida.Text = texto.ToString().Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
             Refrescar();
             Avisos.Exito($"Tramo {r.IdTramo}: {r.Tipo}. Rutas recalculadas: {r.CantidadAfectadas} de {r.RutasEvaluadas}.");
-        });
+        }
     }
 
     private void Ejecutar(Action accion)

@@ -3,12 +3,14 @@
 // y servicios de ventas, deshacer, despacho, recepción, asignación, catálogo, rutas y respaldo.
 using System;
 using System.IO;
+using Electro.Core.Auditoria;
 using Electro.Core.Comun;
 using Electro.Core.Contratos;
 using Electro.Core.Datos;
 using Electro.Core.Datos.Dao;
 using Electro.Core.Datos.Respaldo;
 using Electro.Core.Datos.Sincronizacion;
+using Electro.Core.Despacho;
 
 namespace Electro.Core.Servicios;
 
@@ -38,14 +40,40 @@ public sealed class SistemaElectro
         EnvioDao envios = new EnvioDao(fabrica);
         FlotaDao flota = new FlotaDao(fabrica);
 
-        Ventas = new ServicioVentas(registroVentas, pedidos, new ClienteDao(fabrica), new RedDao(fabrica), Memoria, reloj);
-        Deshacer = new ServicioDeshacer(registroVentas, Memoria, reloj);
-        Despacho = new ServicioDespacho(registroVentas, Memoria, reloj);
+        Auditoria = new BitacoraAuditoria(reloj);
+        SembrarAuditoria();
+
+        Ventas = new ServicioVentas(registroVentas, pedidos, new ClienteDao(fabrica), new RedDao(fabrica), Memoria, reloj, Auditoria);
+        Deshacer = new ServicioDeshacer(registroVentas, Memoria, reloj, Auditoria);
+        Despacho = new ServicioDespacho(registroVentas, Memoria, reloj, Auditoria);
         Recepcion = new ServicioRecepcion(ServicioRecepcion.CrearBuffer(TipoBuffer.Circular, CapacidadBufferRecepcion), Ventas);
-        Asignacion = new ServicioAsignacion(flota, envios, pedidos, Memoria, reloj);
-        Catalogo = new ServicioCatalogo(new CatalogoDao(fabrica), new InventarioDao(fabrica), Memoria, reloj);
-        Rutas = new ServicioRutas(new RedDao(fabrica), new RutaDao(fabrica), flota, fabrica, Memoria, reloj);
+        Asignacion = new ServicioAsignacion(flota, envios, pedidos, Memoria, reloj, Auditoria);
+        Almacenes = new ServicioAlmacen(new RedDao(fabrica), new InventarioDao(fabrica), fabrica, Memoria, Auditoria);
+        Catalogo = new ServicioCatalogo(new CatalogoDao(fabrica), new InventarioDao(fabrica), Memoria, reloj, Auditoria, Almacenes);
+        Rutas = new ServicioRutas(new RedDao(fabrica), new RutaDao(fabrica), flota, fabrica, Memoria, reloj, Auditoria);
         Respaldo = new ServicioRespaldo(fabrica);
+    }
+
+    /// <summary>Pila de auditoría: toda acción (exitosa o rechazada) del tope (reciente) al fondo.</summary>
+    public BitacoraAuditoria Auditoria { get; }
+
+    /// <summary>Capacidad y ocupación de los almacenes; entrada de mercancía con validación de espacio.</summary>
+    public ServicioAlmacen Almacenes { get; }
+
+    /// <summary>Siembra la pila de auditoría con las operaciones aplicadas de bitacora_operaciones (más antigua primero).</summary>
+    private void SembrarAuditoria()
+    {
+        Auditoria.Limpiar();
+        OperacionRegistrada[] aplicadas = new OperacionRegistrada[Memoria.Pila.Cantidad];
+        int i = aplicadas.Length;
+        foreach (OperacionRegistrada operacion in Memoria.Pila)
+        {
+            aplicadas[--i] = operacion;   // la pila se recorre del tope al fondo
+        }
+        foreach (OperacionRegistrada operacion in aplicadas)
+        {
+            Auditoria.RegistrarEn(operacion.Fecha, CategoriaAuditoria.Ventas, "Operación persistida", operacion.Descripcion());
+        }
     }
 
     public ServicioCatalogo Catalogo { get; }
@@ -98,6 +126,7 @@ public sealed class SistemaElectro
             }
             InicializadorBaseDatos.Crear(ruta, incluirDatosPrueba: true, sobrescribir: archivoVacio);
         }
+        InicializadorBaseDatos.Migrar(fabrica);
         return new SistemaElectro(ruta, fabrica, reloj ?? new RelojSistema());
     }
 
@@ -120,7 +149,11 @@ public sealed class SistemaElectro
     }
 
     /// <summary>Reconstruye toda la memoria desde SQLite (por ejemplo, tras cambios externos).</summary>
-    public void Recargar() => _cargador.RecargarEn(Memoria);
+    public void Recargar()
+    {
+        _cargador.RecargarEn(Memoria);
+        Auditoria.Registrar(CategoriaAuditoria.Almacen, "Recargar memoria", "estructuras reconstruidas desde SQLite");
+    }
 
     /// <summary>Filas de cada una de las 16 tablas (tabla → filas), sin exponer tipos de la capa de datos.</summary>
     public ParClaveValor<string, long>[] ConteoTablas()
